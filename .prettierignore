@@ -16,3 +16,6 @@ src/seed/legacy/case-studies/index.ts
 # Kept verbatim: the original minified stylesheet and the generated review report
 src/app/(frontend)/site.css
 REVIEW.md
+
+# Local tool state
+.impeccable

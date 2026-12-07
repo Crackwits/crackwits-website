@@ -92,15 +92,15 @@ export function briefEmailHtml(input: BriefEmailInput): string {
 
   const sourceRows = [
     row("Page", pageHref ? link(pageHref, attribution.pageUrl ?? "") : esc(attribution.pageUrl ?? "—")),
-    row("Came from", referrerHref ? link(referrerHref, attribution.referrer ?? "") : esc(attribution.referrer || "Direct")),
+    row(
+      "Came from",
+      referrerHref ? link(referrerHref, attribution.referrer ?? "") : esc(attribution.referrer || "Direct"),
+    ),
     utms.length
       ? row(
           "Campaign",
           utms
-            .map(
-              ([key, value]) =>
-                `<span style="color:${SOFT};">${esc(key)}</span>&nbsp;&nbsp;${esc(value)}`,
-            )
+            .map(([key, value]) => `<span style="color:${SOFT};">${esc(key)}</span>&nbsp;&nbsp;${esc(value)}`)
             .join("<br>"),
         )
       : row("Campaign", `<span style="color:${SOFT};">No UTM parameters</span>`),

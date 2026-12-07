@@ -11,7 +11,7 @@ panel at `/admin`; the public site reads it through Payload's Local API and upda
 | Database  | PostgreSQL (Neon, Supabase, local, or Docker)                                 |
 | Media     | Local disk in development, S3-compatible bucket (Cloudflare R2) in production |
 | Styling   | The original hand-written CSS in `src/app/(frontend)/*.css` (no Tailwind)     |
-| Node      | 20 (`.nvmrc`)                                                                 |
+| Node      | 24 (`.nvmrc`)                                                                 |
 
 Related docs: [`HANDOFF.md`](HANDOFF.md) (how the front end is built and its motion effects),
 [`DEPLOYMENT-CHECKLIST.md`](DEPLOYMENT-CHECKLIST.md) (everything to do by hand before going live),
@@ -21,7 +21,7 @@ Related docs: [`HANDOFF.md`](HANDOFF.md) (how the front end is built and its mot
 
 ## 1. Run it locally
 
-You need Node 20+, npm, and a PostgreSQL database you can write to.
+You need Node 22+ (24 recommended), npm, and a PostgreSQL database you can write to.
 
 ```bash
 npm install
@@ -76,7 +76,7 @@ if something required is missing or malformed. Copy [`.env.example`](.env.exampl
 | `HR_EMAIL`, `HR_EMAIL1`                                                                              | no              | Who receives the project brief emails from `/briefus`: either or both. With neither, the contact email in **Settings → Site settings** is used. The sender's own address is set as Reply-To.                       |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                             | both or neither | Cloudflare Turnstile on the contact form. **Leave both empty for local development**: the check is skipped (the honeypot and rate limit still apply). A production site (https URL) refuses to start without them. |
 
-Docker Compose additionally reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and (production) `SITE_DOMAIN`.
+Docker Compose (local development) additionally reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.
 
 Only `NEXT_PUBLIC_*` values reach the browser; both are public by design.
 
@@ -205,12 +205,12 @@ Run `npm run lint && npm run typecheck && npm run format:check && npm run build`
 
 > **Important:** `next build` renders pages from the CMS, so the **database must be reachable and already contain the
 > tables and content when you build**. For a brand-new database run the migrations and the seed first (they are part of
-> the Docker steps below).
+> the Dokploy steps below).
 
 ### Database migrations
 
 Development uses schema push (Payload edits the tables for you). Production uses the migrations in `src/migrations/`, which you
-apply **explicitly** with `npm run migrate` (Docker: the `tools` service; Vercel: part of the build command). After
+apply **explicitly** with `npm run migrate` (from your machine, against the production database, before redeploying). After
 changing collections, globals or fields:
 
 ```bash
@@ -222,58 +222,70 @@ Never point a production build or `npm run migrate` at a database that was creat
 warns of data loss and waits for an answer (a build cannot answer, so it hangs). Production always uses its own database.
 The initial migration was tested on an empty database and produces the same schema (139 tables) as schema push.
 
-### Option A: Vercel (+ Neon)
+### Option A: Dokploy (recommended)
 
-1. Create a Postgres database (Neon) and an S3/R2 bucket for media (Vercel's filesystem is read-only). Set the `S3_*`
-   variables.
-2. From your machine, with `DATABASE_URI` and the `S3_*` variables pointing at those, create the tables and import the
-   content **once**:
+Dokploy builds the `Dockerfile` (target `runner`), runs the container, issues the HTTPS certificate (Traefik) and can
+host the database. The build needs the database, so follow the order below.
+
+1. **Database.** Create a PostgreSQL database that the _build_ can reach. A managed one (Neon) is simplest. A Postgres
+   service created inside Dokploy works for the running app (use its internal host name), but the build runs outside
+   that network, so for the build either use a managed database or publish the Dokploy database's port and use the
+   server's public address. Use a **separate** database from development.
+2. **Tables and content, once, from your machine.** Put the production values (`DATABASE_URI`, the `S3_*` variables,
+   `NEXT_PUBLIC_SITE_URL`, both secrets, the Turnstile keys) in a file named `.env.production.local`. It is gitignored,
+   is only read when `NODE_ENV=production`, and overrides `.env`, so your development setup stays untouched. Then:
 
    ```bash
+   npm ci
    NODE_ENV=production npm run migrate && NODE_ENV=production npm run seed
    ```
 
-3. Import the repo in Vercel. `vercel.json` already runs `npm run migrate && npm run build`, so later releases migrate the
-   database automatically. Add every required variable from section 2 to the project, with
-   `NEXT_PUBLIC_SITE_URL=https://your-domain`.
-4. Deploy. Every push to `main` rebuilds; content edits do **not** need a rebuild.
-5. Add the domain under Settings → Domains.
+   On Windows PowerShell: `$env:NODE_ENV = "production"; npm run migrate; if ($?) { npm run seed }; Remove-Item Env:NODE_ENV`.
+   Delete `.env.production.local` afterwards (keep the values in a password manager): while it exists, a local
+   `npm run build` would also use the production database.
 
-Limits to know: Vercel caps request bodies at 4.5 MB, so large uploads through the admin can fail (upload big files
-straight to the bucket, or enable Payload's client-side uploads for the S3 plugin). The in-memory rate limiter is per
-serverless instance, so it is a soft limit there; put Cloudflare's rate limiting in front for a hard one.
+   The seed uploads every image to the media storage that is configured **on the machine running it**. With the `S3_*`
+   variables set they go to the bucket, where the server finds them. Without a bucket they land in `./media` on your own
+   computer and the live site shows broken images, so set up the bucket first (or copy `./media` into the server's
+   `/app/media` volume by hand). To create the first admin in the same run, also set `SEED_ADMIN_EMAIL` and
+   `SEED_ADMIN_PASSWORD` (12+ characters) for that command only.
 
-### Option B: a VPS with Docker (app + database + HTTPS)
+3. **Application** in Dokploy: Create Service -> Application -> Git provider -> this repository, branch `main`.
+   Build type **Dockerfile**, Dockerfile path `Dockerfile`, docker context `.`. Leave the build target empty (the
+   last stage, `runner`, is the default).
+4. **Variables.** Add every variable from section 2 (see `.env.example`) twice:
+   - **Environment** tab: runtime values.
+   - **Advanced -> Build-time arguments** (or the build secrets section): the same values, because `next build` reads the
+     CMS and inlines `NEXT_PUBLIC_*` values. Required for the build: `NEXT_PUBLIC_SITE_URL=https://your-domain`,
+     `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `DATABASE_URI` (reachable from the build) and, for a real https domain,
+     `TURNSTILE_SECRET_KEY` plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+   - At runtime `DATABASE_URI` can differ from the build one (for example the internal Dokploy host name).
+5. **Domain.** Domains tab: your domain, container port **3000**, HTTPS on (Let's Encrypt).
+6. **Storage.** Prefer an S3/R2 bucket (`S3_*`). Without it, add a volume mounted at `/app/media` so uploads survive
+   redeploys.
+7. Deploy, open `https://your-domain/admin` and create the first admin user.
 
-On a Linux server with Docker and a domain whose DNS points at it:
+Later releases: if the content model changed, run `NODE_ENV=production npm run migrate` from your machine against the
+production database **before** redeploying (never re-run the seed), then deploy. Content edits never need a rebuild.
+Turn on Dokploy's scheduled database backups (S3 destination), or use [`scripts/backup.sh`](scripts/backup.sh).
 
-```bash
-git clone <repo> crackwits && cd crackwits
-cp .env.example .env
-#  edit .env: NEXT_PUBLIC_SITE_URL=https://your-domain, PAYLOAD_SECRET, PREVIEW_SECRET, S3_* (recommended), SMTP_*, TURNSTILE_*
-#  and add:   SITE_DOMAIN=your-domain     POSTGRES_PASSWORD=<long random password>
+Content edits reach the site through on-demand revalidation. As a safety net every page also re-checks the database at
+most 5 minutes after it was rendered (`FALLBACK_REVALIDATE_SECONDS` in `src/lib/cms/index.ts`), so a container that is
+recreated without a rebuild (server reboot, restart in Dokploy) catches up by itself.
 
-docker compose -f docker-compose.prod.yml up -d db
-docker compose -f docker-compose.prod.yml run --rm tools sh -c "npm run migrate && npm run seed"   # first deployment only
+The production build and the standalone server (`node server.js`, as the image runs it) were tested outside Docker.
+The Docker image itself has not been built yet (no working Docker engine was available), so treat the first deployment
+as a test and read the Dokploy build log.
 
-cp .env .env.build                                                # build-time copy, see below
-#  edit .env.build: DATABASE_URI=postgresql://crackwits:<POSTGRES_PASSWORD>@127.0.0.1:5432/crackwits
-docker compose -f docker-compose.prod.yml build app
-docker compose -f docker-compose.prod.yml up -d
-```
+### Option B: any other host with Docker
 
-Open `https://your-domain/admin` and create the first admin user. Caddy obtains the HTTPS certificate on first request.
-
-- The `.env` file is passed to the build as a BuildKit **secret**, so no secret ends up in an image layer.
-- Updating later: `git pull`, then `docker compose -f docker-compose.prod.yml run --rm tools` (applies new migrations;
-  never re-run the seed), `build app`, `up -d`.
-- Without `S3_BUCKET`, uploads go to the `media` Docker volume. Include it in your backups.
-- The Dockerfile and Compose files could not be run on the machine where they were written (no Docker engine was
-  available), so treat the first run as a test: check `docker compose -f docker-compose.prod.yml logs -f app`.
+`docker build -t crackwits --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg DATABASE_URI=... (and the other build
+arguments listed in the Dockerfile) .`, then `docker run -p 3000:3000 --env-file .env crackwits` behind your own HTTPS proxy.
+Alternatively pass a `.env` file as a BuildKit secret: `docker build --secret id=dotenv,src=.env -t crackwits .`.
 
 ### Option C: a VPS without Docker
 
-Install Node 20 and Postgres, then:
+Install Node 24 and Postgres, then:
 
 ```bash
 npm ci
@@ -300,7 +312,6 @@ You need two things: the **database** (all content) and the **media files**.
 
 ```bash
 scripts/backup.sh                          # uses DATABASE_URI from .env
-BACKUP_DOCKER=1 scripts/backup.sh          # through the db container (docker-compose.prod.yml)
 
 # nightly at 02:30, keep 30 days:
 30 2 * * *  cd /srv/crackwits && KEEP_DAYS=30 scripts/backup.sh >> backups/backup.log 2>&1
@@ -347,7 +358,7 @@ Run `npm audit --omit=dev` regularly and update Next.js/Payload promptly.
 | `Invalid environment configuration` on start   | The listed variable is missing or malformed; see section 2.                                                                                                                                      |
 | Admin login does nothing / 403                 | The browser origin is not `NEXT_PUBLIC_SITE_URL` or in `ALLOWED_ORIGINS` (a different port counts).                                                                                              |
 | Contact form says "Forbidden" (403)            | The page origin is not `NEXT_PUBLIC_SITE_URL` or in `ALLOWED_ORIGINS`. Locally any `localhost`/`127.0.0.1` port is accepted; on a server add the extra domain (e.g. `www`) to `ALLOWED_ORIGINS`. |
-| `payload` CLI fails with `Illegal constructor` | Needs `"type": "module"` in `package.json` (already set); use Node 20/22.                                                                                                                        |
+| `payload` CLI fails with `Illegal constructor` | Needs `"type": "module"` in `package.json` (already set); use Node 22/24.                                                                                                                        |
 | `EBUSY`/`EPERM` on `npm install` (Windows)     | Stop `npm run dev` first; it locks Next's compiler binary.                                                                                                                                       |
 | Build fails with a database/connection error   | `next build` needs the database (see Deployment).                                                                                                                                                |
 | Pages show old content after an edit           | Only published content is shown; save with **Publish**, not just draft.                                                                                                                          |

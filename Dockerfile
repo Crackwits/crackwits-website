@@ -2,18 +2,18 @@
 #
 # Targets:
 #   dev      Next.js dev server with hot reload (used by docker-compose.yml)
-#   tools    Full source + dev dependencies for one-off commands: migrate, seed (docker-compose.prod.yml)
-#   runner   Small production image: the standalone Next.js server (default)
+#   runner   Small production image: the standalone Next.js server (default; what Dokploy builds)
 #
-# `next build` renders pages from the CMS, so the build needs the database and the real environment
-# values. They are passed as a BuildKit *secret* (the .env file), never as build args, so nothing
-# ends up in the image layers or `docker history`:
+# `next build` renders pages from the CMS, so the build needs a reachable, migrated and seeded
+# database and the real environment values (see README, "Deploy on Dokploy"). They reach the build in
+# one of two ways:
+#   - build arguments (Dokploy: Advanced -> Build-time arguments). They exist only in the throw-away
+#     "builder" stage, so they are not part of the final image.
+#   - a BuildKit secret holding a .env file:  docker build --secret id=dotenv,src=.env -t crackwits .
 #
-#   docker build --secret id=dotenv,src=.env -t crackwits .
-#
-# At runtime the same variables come from the container environment (see docker-compose.prod.yml).
+# At runtime the same variables come from the container environment (Dokploy: Environment tab).
 
-ARG NODE_VERSION=20
+ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 WORKDIR /app
@@ -31,16 +31,32 @@ COPY . .
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
-# ---- one-off tools (seed, migrate) ---------------------------------------------------------------
-FROM deps AS tools
-COPY . .
-# Safe default: apply database migrations. The seed is only ever run on purpose.
-CMD ["npm", "run", "migrate"]
-
 # ---- build -----------------------------------------------------------------------------------------
 FROM deps AS builder
+# Build-time values (all optional here; src/lib/env.ts refuses to build when a required one is missing).
+ARG NEXT_PUBLIC_SITE_URL
+ARG PAYLOAD_SECRET
+ARG PREVIEW_SECRET
+ARG DATABASE_URI
+ARG ALLOWED_ORIGINS
+ARG NEXT_PUBLIC_HIDE_DRAFT_MARKERS
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ARG TURNSTILE_SECRET_KEY
+ARG S3_BUCKET
+ARG S3_REGION
+ARG S3_ENDPOINT
+ARG S3_ACCESS_KEY_ID
+ARG S3_SECRET_ACCESS_KEY
+ARG S3_PUBLIC_URL
+ARG SMTP_HOST
+ARG SMTP_PORT
+ARG SMTP_USER
+ARG SMTP_PASS
+ARG SMTP_FROM
+ARG HR_EMAIL
+ARG HR_EMAIL1
 COPY . .
-RUN --mount=type=secret,id=dotenv,target=/app/.env \
+RUN --mount=type=secret,id=dotenv,target=/app/.env,required=false \
     npm run build
 
 # ---- production image ------------------------------------------------------------------------------

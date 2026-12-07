@@ -25,14 +25,14 @@ Tick these off in order. Everything else is already done in code.
 - [ ] **Cloudflare Turnstile:** create a widget for your domain; fill `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
       `TURNSTILE_SECRET_KEY`. **Required in production** (the app will not start without them); leave them empty only on
       your own machine, where the check is skipped.
-- [ ] **Server (Docker/VPS route):** a Linux server with Docker, ports 80 and 443 open, and a firewall that keeps 5432 closed.
-- [ ] **Vercel route:** a Vercel project connected to the repository; all variables added; domain attached.
+- [ ] **Server:** a Dokploy instance (Linux server, ports 80 and 443 open, firewall keeping 5432 closed to the internet).
+- [ ] **Dokploy application:** created from the repository (Dockerfile build); all variables added both as runtime variables and build-time arguments.
 
 ## 3. Domain and HTTPS
 
-- [ ] Point the domain's DNS (A/AAAA record, or Vercel's records) at the server or Vercel.
+- [ ] Point the domain's DNS (A/AAAA record) at the Dokploy server.
 - [ ] Set `NEXT_PUBLIC_SITE_URL=https://your-domain` (no trailing slash) **before building**; it is baked into the build.
-- [ ] Docker route: set `SITE_DOMAIN` too; Caddy gets the certificate automatically once DNS resolves.
+- [ ] Add the domain in Dokploy (port 3000, HTTPS on); the certificate is issued automatically once DNS resolves.
 - [ ] If the site should also answer on `www`, add it to `ALLOWED_ORIGINS` and redirect one to the other.
 
 ## 4. First deployment
@@ -59,7 +59,7 @@ Tick these off in order. Everything else is already done in code.
 
 ## 6. Backups and monitoring
 
-- [ ] Schedule `scripts/backup.sh` (cron) and copy the dumps **off the server**.
+- [ ] Enable Dokploy's scheduled database backups (or `scripts/backup.sh` via cron) and copy the dumps **off the server**.
 - [ ] **Do a test restore** into a scratch database.
 - [ ] Turn on versioning or replication for the media bucket.
 - [ ] Add an uptime check (UptimeRobot, Better Stack) on the home page and `/admin/login`.

@@ -54,6 +54,14 @@ const toMeta = (meta: MetaSource): Meta => ({
 const CACHE_VERSION = "v2";
 
 /**
+ * Safety net for the on-demand refresh. Pages are prerendered into the Docker image at build time and
+ * refreshed pages live in the container's own filesystem, so a container that is recreated without a
+ * rebuild (server reboot, restart from the hosting panel) starts again from build-time content. This
+ * makes every page check the database again at most this many seconds later.
+ */
+const FALLBACK_REVALIDATE_SECONDS = 300;
+
+/**
  * Runs a CMS query. Published content is cached under the given tags and
  * refreshed on demand by the Payload `afterChange` hooks; with Draft Mode on
  * (admin preview) the query bypasses the cache and returns drafts.
@@ -61,7 +69,10 @@ const CACHE_VERSION = "v2";
 async function run<T>(key: string, tags: string[], query: (draft: boolean) => Promise<T>): Promise<T> {
   const { isEnabled } = await draftMode();
   if (isEnabled) return query(true);
-  return unstable_cache(() => query(false), ["cms", CACHE_VERSION, key], { tags: [CMS_TAG, ...tags] })();
+  return unstable_cache(() => query(false), ["cms", CACHE_VERSION, key], {
+    tags: [CMS_TAG, ...tags],
+    revalidate: FALLBACK_REVALIDATE_SECONDS,
+  })();
 }
 
 const client = () => getPayload({ config });

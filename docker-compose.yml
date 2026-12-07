@@ -6,7 +6,7 @@
 #
 # Site and admin: http://localhost:3000 and http://localhost:3000/admin
 # The database is also published on localhost:5544 for tools such as pgAdmin.
-# For the production setup (HTTPS, migrations, no source mount) see docker-compose.prod.yml.
+# For production see README section 7, "Option A: Dokploy".
 
 name: crackwits
 

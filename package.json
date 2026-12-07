@@ -71,7 +71,7 @@
     "typescript-eslint": "8.74.0"
   },
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=22"
   },
   "overrides": {
     "@payloadcms/next": {

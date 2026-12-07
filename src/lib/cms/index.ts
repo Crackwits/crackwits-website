@@ -54,10 +54,9 @@ const toMeta = (meta: MetaSource): Meta => ({
 const CACHE_VERSION = "v2";
 
 /**
- * Safety net for the on-demand refresh. Pages are prerendered into the Docker image at build time and
- * refreshed pages live in the container's own filesystem, so a container that is recreated without a
- * rebuild (server reboot, restart from the hosting panel) starts again from build-time content. This
- * makes every page check the database again at most this many seconds later.
+ * Safety net for the on-demand refresh: cached CMS results are also dropped after this many seconds,
+ * so a missed revalidation (for example an edit made straight in the database) cannot stay on the
+ * site indefinitely.
  */
 const FALLBACK_REVALIDATE_SECONDS = 300;
 
@@ -299,21 +298,6 @@ const getWorkCards = (): Promise<WorkCard[]> =>
     });
     return result.docs.map((doc) => toCard(doc as CaseStudy));
   });
-
-/** Published slugs for `generateStaticParams`, which runs outside a request (no Draft Mode). */
-const publishedSlugs = (collection: "case-studies" | "pages" | "insights", key: string): Promise<string[]> =>
-  unstable_cache(
-    async () => {
-      const result = await (
-        await client()
-      ).find({ collection, depth: 0, limit: 500, pagination: false, select: { slug: true } });
-      return result.docs.flatMap((doc) => (doc.slug ? [doc.slug] : []));
-    },
-    ["cms", CACHE_VERSION, key],
-    { tags: [CMS_TAG, collection] },
-  )();
-
-export const getCaseStudySlugs = (): Promise<string[]> => publishedSlugs("case-studies", "case-study-slugs");
 
 /* ------------------------------------------------------------------- home */
 
@@ -652,10 +636,6 @@ export const getPage = (slug: string): Promise<PageData | null> =>
       meta: toMeta(doc.meta),
     };
   });
-
-export const getPageSlugs = (): Promise<string[]> => publishedSlugs("pages", "page-slugs");
-
-export const getInsightSlugs = (): Promise<string[]> => publishedSlugs("insights", "insight-slugs");
 
 /** One insight's detail page: a written article, or the Pages layout it points at. */
 export const getInsight = (slug: string): Promise<InsightDetail | null> =>

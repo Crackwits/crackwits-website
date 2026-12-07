@@ -184,7 +184,7 @@ sections, brand board, and two "More Work" cards. Nothing in code changes.
 | Command                             | What it does                                                                            |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | `npm run dev`                       | Development server with hot reload                                                      |
-| `npm run build` / `npm start`       | Production build / server (the build needs the database, see Deployment)                |
+| `npm run build` / `npm start`       | Production build / server (the build needs the env variables, not the database)         |
 | `npm run seed`                      | Import the original content (see section 3)                                             |
 | `npm run lint`, `lint:fix`          | ESLint (Next, React hooks, jsx-a11y, no `any`)                                          |
 | `npm run format`, `format:check`    | Prettier                                                                                |
@@ -203,9 +203,10 @@ Run `npm run lint && npm run typecheck && npm run format:check && npm run build`
 
 ## 7. Deployment
 
-> **Important:** `next build` renders pages from the CMS, so the **database must be reachable and already contain the
-> tables and content when you build**. For a brand-new database run the migrations and the seed first (they are part of
-> the Dokploy steps below).
+> **Important:** pages are rendered when they are requested, not during `next build`, so the build does **not** need the
+> database. The running site does: the tables and content must exist before the first visit (migrations and seed, part
+> of the Dokploy steps below). The build still needs the environment variables, because it validates them and inlines the
+> `NEXT_PUBLIC_*` values.
 
 ### Database migrations
 
@@ -218,19 +219,19 @@ npm run migrate:create add_something     # generates src/migrations/<timestamp>_
 git add src/migrations                   # commit it with the code change
 ```
 
-Never point a production build or `npm run migrate` at a database that was created by development schema push: Payload
-warns of data loss and waits for an answer (a build cannot answer, so it hangs). Production always uses its own database.
-The initial migration was tested on an empty database and produces the same schema (139 tables) as schema push.
+Never point `npm run migrate` at a database that was created by development schema push: Payload warns of data loss and
+waits for an answer. Production always uses its own database. All four migrations were applied in order to an empty
+production database without errors.
 
 ### Option A: Dokploy (recommended)
 
 Dokploy builds the `Dockerfile` (target `runner`), runs the container, issues the HTTPS certificate (Traefik) and can
-host the database. The build needs the database, so follow the order below.
+host the database.
 
-1. **Database.** Create a PostgreSQL database that the _build_ can reach. A managed one (Neon) is simplest. A Postgres
-   service created inside Dokploy works for the running app (use its internal host name), but the build runs outside
-   that network, so for the build either use a managed database or publish the Dokploy database's port and use the
-   server's public address. Use a **separate** database from development.
+1. **Database.** Create a PostgreSQL service in Dokploy (or use a managed one such as Neon) and deploy it. Use a
+   **separate** database from development. The application uses the service's **internal** connection URL. To fill it
+   from your machine (next step) give the service an **External Port** for the duration, use the external URL on your
+   machine only, and remove the port again afterwards.
 2. **Tables and content, once, from your machine.** Put the production values (`DATABASE_URI`, the `S3_*` variables,
    `NEXT_PUBLIC_SITE_URL`, both secrets, the Turnstile keys) in a file named `.env.production.local`. It is gitignored,
    is only read when `NODE_ENV=production`, and overrides `.env`, so your development setup stays untouched. Then:
@@ -255,8 +256,8 @@ host the database. The build needs the database, so follow the order below.
    last stage, `runner`, is the default).
 4. **Variables.** Add every variable from section 2 (see `.env.example`) in the **Environment** tab, once. Dokploy
    gives them to the running container and also writes them to a `.env` file for the build, which `next build` reads
-   (it renders pages from the CMS and inlines the `NEXT_PUBLIC_*` values). Required: `NEXT_PUBLIC_SITE_URL=https://your-domain`,
-   `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `DATABASE_URI` (reachable from the build) and, for a real https domain,
+   (it validates them and inlines the `NEXT_PUBLIC_*` values). Required: `NEXT_PUBLIC_SITE_URL=https://your-domain`,
+   `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `DATABASE_URI` (the internal URL of the Dokploy database) and, for a real https domain,
    `TURNSTILE_SECRET_KEY` plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Leave Dokploy's "create environment file" option on
    (the default). Avoid `$` in values (pick passwords without it): the build file would treat `$NAME` as a reference.
 5. **Domain.** Domains tab: your domain, container port **3000**, HTTPS on (Let's Encrypt).
@@ -268,13 +269,11 @@ Later releases: if the content model changed, run `NODE_ENV=production npm run m
 production database **before** redeploying (never re-run the seed), then deploy. Content edits never need a rebuild.
 Turn on Dokploy's scheduled database backups (S3 destination), or use [`scripts/backup.sh`](scripts/backup.sh).
 
-Content edits reach the site through on-demand revalidation. As a safety net every page also re-checks the database at
-most 5 minutes after it was rendered (`FALLBACK_REVALIDATE_SECONDS` in `src/lib/cms/index.ts`), so a container that is
-recreated without a rebuild (server reboot, restart in Dokploy) catches up by itself.
+Content edits reach the site through on-demand revalidation of the cached CMS queries. As a safety net each cached
+query also expires after 5 minutes (`FALLBACK_REVALIDATE_SECONDS` in `src/lib/cms/index.ts`).
 
-The production build and the standalone server (`node server.js`, as the image runs it) were tested outside Docker.
-The Docker image itself has not been built yet (no working Docker engine was available), so treat the first deployment
-as a test and read the Dokploy build log.
+The production build (with no reachable database) and the standalone server (`node server.js`, as the image runs it)
+were tested outside Docker. The image itself is built by Dokploy; read its build log on the first deployment.
 
 ### Option B: any other host with Docker
 
@@ -289,11 +288,11 @@ Install Node 24 and Postgres, then:
 ```bash
 npm ci
 npm run migrate            # create/update the tables (first time: also NODE_ENV=production npm run seed)
-npm run build              # database must be reachable and seeded
+npm run build              # needs the environment variables, not the database
 NODE_ENV=production npm start   # or run under pm2/systemd; put nginx or Caddy in front for HTTPS
 ```
 
-For a brand-new database run `NODE_ENV=production npm run seed` before the first build. The reverse proxy must set
+For a brand-new database run `NODE_ENV=production npm run seed` before the first visit. The reverse proxy must set
 `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`) for the rate limits to see real client addresses.
 
 ### After deploying
@@ -359,6 +358,6 @@ Run `npm audit --omit=dev` regularly and update Next.js/Payload promptly.
 | Contact form says "Forbidden" (403)            | The page origin is not `NEXT_PUBLIC_SITE_URL` or in `ALLOWED_ORIGINS`. Locally any `localhost`/`127.0.0.1` port is accepted; on a server add the extra domain (e.g. `www`) to `ALLOWED_ORIGINS`. |
 | `payload` CLI fails with `Illegal constructor` | Needs `"type": "module"` in `package.json` (already set); use Node 22/24.                                                                                                                        |
 | `EBUSY`/`EPERM` on `npm install` (Windows)     | Stop `npm run dev` first; it locks Next's compiler binary.                                                                                                                                       |
-| Build fails with a database/connection error   | `next build` needs the database (see Deployment).                                                                                                                                                |
+| Pages show the error page after a deploy       | The site cannot reach the database, or it is empty: check `DATABASE_URI` and run migrate + seed (see Deployment).                                                                                |
 | Pages show old content after an edit           | Only published content is shown; save with **Publish**, not just draft.                                                                                                                          |
 | Images 404 locally after cloning               | Run `npm run seed` (uploads live in the database and `./media`, not in git).                                                                                                                     |

@@ -50,6 +50,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * Pages are rendered when they are requested, never during `next build`, so building the Docker
+ * image does not need a database connection (a build cannot reach a database on the host's private
+ * Docker network). The CMS queries behind each page are still cached (see src/lib/cms/index.ts), so a
+ * request normally costs no database round trip.
+ */
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

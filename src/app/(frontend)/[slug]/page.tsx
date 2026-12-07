@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CreativeOutputPage } from "@/components/pages/CreativeOutputPage";
-import { getPage, getPageSlugs, getSiteDefaults } from "@/lib/cms";
+import { getPage, getSiteDefaults } from "@/lib/cms";
 import { buildMetadata } from "@/utilities/seo";
 
 type Params = { slug: string };
-
-export async function generateStaticParams(): Promise<Params[]> {
-  return (await getPageSlugs()).map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const page = await getPage((await params).slug);

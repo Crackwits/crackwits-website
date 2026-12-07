@@ -37,7 +37,7 @@ Tick these off in order. Everything else is already done in code.
 
 ## 4. First deployment
 
-- [ ] Follow "Deployment" in the README for your route (migrations and seed run **before** the first build).
+- [ ] Follow "Deployment" in the README for your route (migrations and seed run **before** the first visit).
 - [ ] Open `/admin` and create the first **admin** account (12+ character password).
 - [ ] Create accounts for editors with the **editor** role.
 - [ ] Open **Settings → Site settings** and fix the real **social links** (currently `#facebook`, `#instagram`, …),

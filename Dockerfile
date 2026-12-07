@@ -4,9 +4,9 @@
 #   dev      Next.js dev server with hot reload (used by docker-compose.yml)
 #   runner   Small production image: the standalone Next.js server (default; what Dokploy builds)
 #
-# `next build` renders pages from the CMS, so the build needs a reachable, migrated and seeded
-# database and the real environment values (see README, "Deploy on Dokploy"). They reach the build in
-# one of three ways:
+# `next build` validates the environment and inlines the NEXT_PUBLIC_* values, so the build needs the
+# real environment values. It does not need the database: pages are rendered on request. The values
+# reach the build in one of three ways:
 #   - Dokploy: nothing to do. It writes the application's Environment values to a .env file beside
 #     this Dockerfile, and `next build` reads it.
 #   - a BuildKit secret holding a .env file:  docker build --secret id=dotenv,src=.env -t crackwits .

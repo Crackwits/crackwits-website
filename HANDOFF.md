@@ -5,15 +5,15 @@ Read [`README.md`](README.md) first (setup, environment, deployment, backups), t
 
 ## At a glance
 
-|                |                                                                                                    |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| Stack          | Next.js 15 (App Router) · React 19 · TypeScript · Payload CMS 3 · PostgreSQL                       |
-| Content        | All edited in the admin at `/admin`; pages read it via `src/lib/cms/` loaders                      |
-| Rendering      | Prerendered pages with tag-based on-demand revalidation (no rebuild for content changes)           |
-| Styling        | Hand-written CSS in `src/app/(frontend)/` (no Tailwind)                                            |
-| Node           | 24 (`.nvmrc`)                                                                                      |
-| Deploy         | Dokploy (Docker) + Postgres (Neon or Dokploy), see README                                          |
-| Backend extras | `/api/brief` contact endpoint (stored in the CMS, emailed via SMTP, Turnstile/honeypot/rate limit) |
+|                |                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| Stack          | Next.js 15 (App Router) · React 19 · TypeScript · Payload CMS 3 · PostgreSQL                         |
+| Content        | All edited in the admin at `/admin`; pages read it via `src/lib/cms/` loaders                        |
+| Rendering      | Rendered on request; CMS queries cached with tag-based revalidation (no rebuild for content changes) |
+| Styling        | Hand-written CSS in `src/app/(frontend)/` (no Tailwind)                                              |
+| Node           | 24 (`.nvmrc`)                                                                                        |
+| Deploy         | Dokploy (Docker) + Postgres (Neon or Dokploy), see README                                            |
+| Backend extras | `/api/brief` contact endpoint (stored in the CMS, emailed via SMTP, Turnstile/honeypot/rate limit)   |
 
 The previous static export (content hardcoded in `src/content/`, contact form via `mailto:`) no longer exists; the old
 content files live on as seed data in `src/seed/legacy/`.
@@ -73,11 +73,8 @@ conditionally swapped after mount, or React and the animation will fight over th
 2. **Social links** are `#` placeholders: set them in **Settings → Site settings**.
 3. **Font licence:** URW Geometric (`public/fonts/`) is commercial; confirm the web licence covers the production domain.
 4. **Creative Output** has no date; the other three insights use their Medium publication dates.
-5. **Docker image not built yet:** the production build and the standalone server were tested outside Docker (pages,
-   security headers, form endpoint, login rate limit), but the `Dockerfile` itself has never been built because no
-   working Docker engine was available. The first migration was tested on an empty database; the three later ones were
-   not re-tested from empty, so run `npm run migrate` against the new production database before the first deploy and
-   read its output.
+5. **Docker image:** built by Dokploy from the `Dockerfile`. The build needs no database (pages render on request);
+   the production build and standalone server were also tested outside Docker.
 6. **Contrast / target size:** a few muted greys and the filter buttons are below WCAG AA; changing them changes the design.
 
 ## Before every release

@@ -2,15 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CreativeOutputPage } from "@/components/pages/CreativeOutputPage";
 import { InsightArticlePage } from "@/components/pages/InsightArticlePage";
-import { getInsight, getInsightSlugs, getSiteDefaults } from "@/lib/cms";
+import { getInsight, getSiteDefaults } from "@/lib/cms";
 import { buildMetadata } from "@/utilities/seo";
 
 type Params = { slug: string };
-
-/** Pre-render every published insight; new ones are rendered on first request. */
-export async function generateStaticParams(): Promise<Params[]> {
-  return (await getInsightSlugs()).map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;

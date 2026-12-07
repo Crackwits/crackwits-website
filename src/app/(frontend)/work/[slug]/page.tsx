@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
 import { CaseStudyPage } from "@/components/case-study/CaseStudyPage";
-import { getCaseStudy, getCaseStudySlugs, getSiteDefaults, requireCaseStudy } from "@/lib/cms";
+import { getCaseStudy, getSiteDefaults, requireCaseStudy } from "@/lib/cms";
 import { buildMetadata } from "@/utilities/seo";
 
 type Params = { slug: string };
-
-/** Pre-render every published case study; new ones are rendered on first request. */
-export async function generateStaticParams(): Promise<Params[]> {
-  return (await getCaseStudySlugs()).map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const study = await getCaseStudy((await params).slug);

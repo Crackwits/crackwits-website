@@ -253,13 +253,12 @@ host the database. The build needs the database, so follow the order below.
 3. **Application** in Dokploy: Create Service -> Application -> Git provider -> this repository, branch `main`.
    Build type **Dockerfile**, Dockerfile path `Dockerfile`, docker context `.`. Leave the build target empty (the
    last stage, `runner`, is the default).
-4. **Variables.** Add every variable from section 2 (see `.env.example`) twice:
-   - **Environment** tab: runtime values.
-   - **Advanced -> Build-time arguments** (or the build secrets section): the same values, because `next build` reads the
-     CMS and inlines `NEXT_PUBLIC_*` values. Required for the build: `NEXT_PUBLIC_SITE_URL=https://your-domain`,
-     `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `DATABASE_URI` (reachable from the build) and, for a real https domain,
-     `TURNSTILE_SECRET_KEY` plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
-   - At runtime `DATABASE_URI` can differ from the build one (for example the internal Dokploy host name).
+4. **Variables.** Add every variable from section 2 (see `.env.example`) in the **Environment** tab, once. Dokploy
+   gives them to the running container and also writes them to a `.env` file for the build, which `next build` reads
+   (it renders pages from the CMS and inlines the `NEXT_PUBLIC_*` values). Required: `NEXT_PUBLIC_SITE_URL=https://your-domain`,
+   `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `DATABASE_URI` (reachable from the build) and, for a real https domain,
+   `TURNSTILE_SECRET_KEY` plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Leave Dokploy's "create environment file" option on
+   (the default). Avoid `$` in values (pick passwords without it): the build file would treat `$NAME` as a reference.
 5. **Domain.** Domains tab: your domain, container port **3000**, HTTPS on (Let's Encrypt).
 6. **Storage.** Prefer an S3/R2 bucket (`S3_*`). Without it, add a volume mounted at `/app/media` so uploads survive
    redeploys.

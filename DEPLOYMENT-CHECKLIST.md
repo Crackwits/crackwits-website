@@ -26,7 +26,7 @@ Tick these off in order. Everything else is already done in code.
       `TURNSTILE_SECRET_KEY`. **Required in production** (the app will not start without them); leave them empty only on
       your own machine, where the check is skipped.
 - [ ] **Server:** a Dokploy instance (Linux server, ports 80 and 443 open, firewall keeping 5432 closed to the internet).
-- [ ] **Dokploy application:** created from the repository (Dockerfile build); all variables added both as runtime variables and build-time arguments.
+- [ ] **Dokploy application:** created from the repository (Dockerfile build); all variables added in its Environment tab.
 
 ## 3. Domain and HTTPS
 

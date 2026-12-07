@@ -6,10 +6,13 @@
 #
 # `next build` renders pages from the CMS, so the build needs a reachable, migrated and seeded
 # database and the real environment values (see README, "Deploy on Dokploy"). They reach the build in
-# one of two ways:
-#   - build arguments (Dokploy: Advanced -> Build-time arguments). They exist only in the throw-away
-#     "builder" stage, so they are not part of the final image.
+# one of three ways:
+#   - Dokploy: nothing to do. It writes the application's Environment values to a .env file beside
+#     this Dockerfile, and `next build` reads it.
 #   - a BuildKit secret holding a .env file:  docker build --secret id=dotenv,src=.env -t crackwits .
+#   - build arguments (--build-arg NAME=value), listed in the builder stage below.
+# The .env file only exists in the throw-away "builder" stage; it is deleted before the final image
+# is assembled.
 #
 # At runtime the same variables come from the container environment (Dokploy: Environment tab).
 
@@ -56,8 +59,8 @@ ARG SMTP_FROM
 ARG HR_EMAIL
 ARG HR_EMAIL1
 COPY . .
-RUN --mount=type=secret,id=dotenv,target=/app/.env,required=false \
-    npm run build
+# Next copies the .env it loaded into the standalone folder; remove it so no secret ships in the image.
+RUN --mount=type=secret,id=dotenv,target=/app/.env,required=false     npm run build && rm -f .next/standalone/.env .next/standalone/.env.*
 
 # ---- production image ------------------------------------------------------------------------------
 FROM base AS runner

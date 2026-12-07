@@ -1,5 +1,5 @@
-# Never send secrets or local state into the build context
-.env
+# .env is allowed in: Dokploy writes the application's Environment values to it for the build.
+# The Dockerfile removes it again so it never reaches the final image. Other env files stay out.
 .env.*
 !.env.example
 .git

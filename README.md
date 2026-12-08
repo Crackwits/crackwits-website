@@ -194,7 +194,7 @@ sections, brand board, and two "More Work" cards. Nothing in code changes.
 | `npm run generate:types`            | Regenerate `src/payload-types.ts`                                                       |
 | `npm run generate:importmap`        | Regenerate the admin component import map                                               |
 | `npm run migrate:create <name>`     | Generate a database migration from the current config                                   |
-| `npm run migrate`, `migrate:status` | Apply / list migrations (run before deploying a release that changed the content model) |
+| `npm run migrate`, `migrate:status` | Apply / list migrations by hand (the production server also applies pending ones on start) |
 | `npm run images`                    | Convert large images in `public/` to WebP                                               |
 | `scripts/backup.sh`                 | Database backup (see Backups)                                                           |
 
@@ -211,9 +211,10 @@ Run `npm run lint && npm run typecheck && npm run format:check && npm run build`
 
 ### Database migrations
 
-Development uses schema push (Payload edits the tables for you). Production uses the migrations in `src/migrations/`, which you
-apply **explicitly** with `npm run migrate` (from your machine, against the production database, before redeploying). After
-changing collections, globals or fields:
+Development uses schema push (Payload edits the tables for you). Production uses the migrations in `src/migrations/`. The
+production server applies any pending ones **by itself** the first time it connects to the database after a deploy
+(`prodMigrations` in `src/payload.config.ts`), so you only need to commit them. You can still apply them by hand with
+`npm run migrate` (from your machine, against the production database). After changing collections, globals or fields:
 
 ```bash
 npm run migrate:create add_something     # generates src/migrations/<timestamp>_add_something.ts
@@ -266,8 +267,9 @@ host the database.
    redeploys.
 7. Deploy, open `https://your-domain/admin` and create the first admin user.
 
-Later releases: if the content model changed, run `NODE_ENV=production npm run migrate` from your machine against the
-production database **before** redeploying (never re-run the seed), then deploy. Content edits never need a rebuild.
+Later releases: if the content model changed, commit the migration with the code and deploy; the server applies it on
+start (never re-run the seed). If a migration fails the site cannot reach the database, so check the container logs
+after such a deploy. Content edits never need a rebuild.
 Turn on Dokploy's scheduled database backups (S3 destination), or use [`scripts/backup.sh`](scripts/backup.sh).
 
 Content edits reach the site through on-demand revalidation of the cached CMS queries. As a safety net each cached

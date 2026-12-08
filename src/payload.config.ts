@@ -20,6 +20,7 @@ import { Industries, LegalPages, Partners, Services, TeamMembers, Testimonials }
 import { Users } from "./collections/Users";
 import { allGlobals } from "./globals";
 import { allowedOrigins, env, features, smtpFrom } from "./lib/env";
+import { migrations } from "./migrations";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -99,6 +100,9 @@ export default buildConfig({
   db: postgresAdapter({
     pool: { connectionString: env.DATABASE_URI },
     migrationDir: path.resolve(dirname, "migrations"),
+    // In production the server applies any pending migrations when it first connects to the database,
+    // so a release that changes the content model cannot go live ahead of its tables.
+    prodMigrations: migrations,
   }),
   upload: { limits: { fileSize: 25 * 1024 * 1024 } },
   sharp,

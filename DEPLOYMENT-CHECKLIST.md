@@ -20,7 +20,7 @@ Tick these off in order. Everything else is already done in code.
       API token limited to that bucket. Fill the `S3_*` variables. Add a CORS rule allowing your site origin.
 - [ ] **Email (SMTP):** create SMTP credentials (e.g. Resend, Postmark, Google Workspace) and a verified sender address.
       Fill `SMTP_*` (`SMTP_FROM` defaults to `SMTP_USER` if that is an email address).
-- [ ] **Brief recipients:** set `HR_EMAIL` and `HR_EMAIL1` to the two mailboxes that should receive every project brief
+- [ ] **Brief recipients:** set `HR_EMAIL` (and optionally `HR_EMAIL1`) to the mailboxes, comma separated, that should receive every project brief
       from `/briefus`. Without SMTP nobody is emailed (briefs are still stored under Content → Briefs).
 - [ ] **Cloudflare Turnstile:** create a widget for your domain; fill `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
       `TURNSTILE_SECRET_KEY`. **Required in production** (the app will not start without them); leave them empty only on

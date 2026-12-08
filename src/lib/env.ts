@@ -10,6 +10,17 @@ import { z } from "zod";
 
 const emptyToUndefined = (value: unknown) => (typeof value === "string" && value.trim() === "" ? undefined : value);
 const optional = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(emptyToUndefined, schema.optional());
+const splitList = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+/** One email address, or several separated by commas. */
+const emailList = z.string().refine(
+  (value) => splitList(value).every((address) => z.string().email().safeParse(address).success),
+  "must be an email address, or several separated by commas",
+);
 
 const schema = z
   .object({
@@ -51,10 +62,10 @@ const schema = z
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: optional(z.string()),
     TURNSTILE_SECRET_KEY: optional(z.string()),
 
-    // Who receives the project briefs sent from /briefus. Either or both; with neither, the site's
-    // contact email (Settings → Site settings) is used.
-    HR_EMAIL: optional(z.string().email()),
-    HR_EMAIL1: optional(z.string().email()),
+    // Who receives the project briefs sent from /briefus. Each takes one address or several separated
+    // by commas. Either or both; with neither, the site's contact email (Settings → Site settings) is used.
+    HR_EMAIL: optional(emailList),
+    HR_EMAIL1: optional(emailList),
 
     // Wit, the site chat (Claude API). Without a key the chat and the "Ask Wit" bars are not shown.
     ANTHROPIC_API_KEY: optional(z.string()),
@@ -152,7 +163,7 @@ export function isAllowedOrigin(origin: string): boolean {
 /** Sender address of outgoing email: SMTP_FROM, or the SMTP login when that is an email address. */
 export const smtpFrom: string = env.SMTP_FROM ?? env.SMTP_USER ?? "";
 
-/** Addresses that receive project briefs: HR_EMAIL and HR_EMAIL1 (whichever are set). */
-export const hrRecipients: string[] = [env.HR_EMAIL, env.HR_EMAIL1].filter((address): address is string =>
-  Boolean(address),
-);
+/** Addresses that receive project briefs: everything listed in HR_EMAIL and HR_EMAIL1, without repeats. */
+export const hrRecipients: string[] = [
+  ...new Set([env.HR_EMAIL, env.HR_EMAIL1].flatMap((value) => splitList(value ?? "").map((a) => a.toLowerCase()))),
+];

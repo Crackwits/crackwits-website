@@ -55,6 +55,9 @@ const schema = z
     // contact email (Settings → Site settings) is used.
     HR_EMAIL: optional(z.string().email()),
     HR_EMAIL1: optional(z.string().email()),
+
+    // Wit, the site chat (Claude API). Without a key the chat and the "Ask Wit" bars are not shown.
+    ANTHROPIC_API_KEY: optional(z.string()),
   })
   .superRefine((env, ctx) => {
     const groups: Record<string, (keyof typeof env)[]> = {
@@ -120,6 +123,7 @@ export const features = {
   s3: Boolean(env.S3_BUCKET),
   smtp: Boolean(env.SMTP_HOST),
   turnstile: Boolean(env.TURNSTILE_SECRET_KEY),
+  chat: Boolean(env.ANTHROPIC_API_KEY),
 } as const;
 
 /** The site itself plus anything listed in ALLOWED_ORIGINS. Used for CORS/CSRF and the contact form. */

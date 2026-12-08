@@ -3,8 +3,8 @@ import type { CollectionConfig } from "payload";
 import { isAdmin, isStaff } from "@/access";
 
 /**
- * Project briefs sent from /briefus. Created only by the server route
- * (src/app/(frontend)/api/brief), never by the public API.
+ * Project briefs, from the /briefus form or from Wit, the site chat. Created only by the server routes
+ * (src/app/(frontend)/api/brief and api/chat), never by the public API.
  */
 export const FormSubmissions: CollectionConfig = {
   slug: "form-submissions",
@@ -12,7 +12,7 @@ export const FormSubmissions: CollectionConfig = {
   admin: {
     group: "Content",
     useAsTitle: "fullName",
-    defaultColumns: ["fullName", "email", "status", "createdAt"],
+    defaultColumns: ["fullName", "email", "source", "status", "createdAt"],
     description: "Project briefs sent through the contact form. Personal data: delete when no longer needed.",
   },
   access: {
@@ -32,6 +32,24 @@ export const FormSubmissions: CollectionConfig = {
       labels: { singular: "Service", plural: "Services requested" },
       admin: { readOnly: true },
       fields: [{ name: "label", type: "text", required: true, maxLength: 80 }],
+    },
+    { name: "company", type: "text", maxLength: 160, admin: { readOnly: true } },
+    {
+      name: "summary",
+      type: "textarea",
+      maxLength: 2000,
+      admin: { readOnly: true, description: "Wit's summary of what the visitor needs (chat briefs only)." },
+    },
+    {
+      name: "answers",
+      type: "array",
+      labels: { singular: "Answer", plural: "Questionnaire answers" },
+      admin: { readOnly: true, description: "Everything the visitor answered in the chat, latest round included." },
+      fields: [
+        { name: "section", type: "text", maxLength: 80 },
+        { name: "question", type: "text", required: true, maxLength: 300 },
+        { name: "answer", type: "textarea", required: true, maxLength: 2000 },
+      ],
     },
     {
       name: "attribution",
@@ -57,6 +75,28 @@ export const FormSubmissions: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      name: "source",
+      type: "select",
+      defaultValue: "form",
+      required: true,
+      options: [
+        { label: "Brief Us form", value: "form" },
+        { label: "Wit (site chat)", value: "chat" },
+      ],
+      admin: { position: "sidebar", readOnly: true },
+    },
+    {
+      name: "chatRef",
+      type: "text",
+      maxLength: 64,
+      index: true,
+      admin: {
+        position: "sidebar",
+        readOnly: true,
+        description: "Links later chat rounds to this brief, so they update it instead of adding a new one.",
+      },
     },
     {
       name: "status",

@@ -36,39 +36,101 @@ export function WorkPage({ data }: { data: WorkPageData }) {
     setHeroVisible(true);
   }, []);
 
-  // Sample the luminance of the card image behind the header to pick its contrast.
+  // Sample the luminance of the card image behind the header to pick its contrast. Reading an image's
+  // pixels makes the browser decode it on the main thread; done on every scroll frame, that is what made
+  // this page stutter. So each image is read once, after it has decoded in the background and the
+  // browser is idle, and remembered; until then the header keeps its colour.
   useEffect(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const darkness = new WeakMap<HTMLImageElement, boolean>();
+    const pending = new WeakSet<HTMLImageElement>();
+    const idle = (fn: () => void) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(fn, { timeout: 500 });
+      else setTimeout(fn, 50);
+    };
+    let disposed = false;
+    const measure = (image: HTMLImageElement) => {
+      let dark = false;
+      try {
+        if (ctx) {
+          ctx.drawImage(
+            image,
+            Math.floor(image.naturalWidth / 2),
+            Math.floor(image.naturalHeight / 2),
+            1,
+            1,
+            0,
+            0,
+            1,
+            1,
+          );
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+          dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.38;
+        }
+      } catch {
+        dark = false;
+      }
+      darkness.set(image, dark);
+    };
     const sample = () => {
-      const image =
-        document
-          .elementsFromPoint(Math.max(20, window.innerWidth * 0.25), 30)
-          .map((el) => el.closest(".work-card-image")?.querySelector("img"))
-          .find(Boolean) ?? null;
-      if (!image || !image.complete || !image.naturalWidth) {
+      // By position, not elementsFromPoint: mid-scroll the cards ignore the pointer (SmoothScroll).
+      const x = Math.max(20, window.innerWidth * 0.25);
+      const y = 30;
+      const card = Array.from(document.querySelectorAll<HTMLElement>(".work-card-image")).find((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.left <= x && rect.right >= x && rect.top <= y && rect.bottom >= y;
+      });
+      const image = card?.querySelector("img") ?? null;
+      if (!image) {
         setDarkImageUnderHeader(false);
         return;
       }
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(image, Math.floor(image.naturalWidth / 2), Math.floor(image.naturalHeight / 2), 1, 1, 0, 0, 1, 1);
-        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-        setDarkImageUnderHeader((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.38);
-      } catch {
-        setDarkImageUnderHeader(false);
+      const known = darkness.get(image);
+      if (known !== undefined) {
+        setDarkImageUnderHeader(known);
+        return;
       }
+      if (pending.has(image)) return;
+      pending.add(image);
+      const done = () =>
+        idle(() => {
+          if (disposed) return;
+          if (image.naturalWidth) measure(image);
+          else darkness.set(image, false); // broken image: keep the default header
+          schedule();
+        });
+      // Not loaded yet (lazy): measure once it loads, never retry in a loop.
+      if (!image.complete)
+        image.addEventListener(
+          "load",
+          () =>
+            image
+              .decode()
+              .catch(() => undefined)
+              .then(done),
+          { once: true },
+        );
+      else
+        image
+          .decode()
+          .catch(() => undefined)
+          .then(done);
     };
     let frame = 0;
     const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(sample);
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          sample();
+        });
     };
     sample();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

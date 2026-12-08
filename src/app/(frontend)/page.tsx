@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HomePage } from "@/components/pages/HomePage";
 import { getHome, getSiteDefaults } from "@/lib/cms";
+import { features } from "@/lib/env";
 import { buildMetadata } from "@/utilities/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,5 +18,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   const data = await getHome();
-  return <HomePage data={data} />;
+  return <HomePage data={data} chat={features.chat} />;
 }

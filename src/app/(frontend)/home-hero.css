@@ -1,0 +1,68 @@
+/*
+ * Home hero, centred. Overrides the left-aligned rules in site.css (loaded before this file): the
+ * headline, the "Ask Wit" bar and the showreel sit on the page's centre line, and the scroll effects
+ * (headline easing back, showreel growing from 60% to full width) grow from the centre instead of
+ * the top-left corner.
+ */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero .headline-clip {
+  width: 100%;
+}
+
+.hero-title,
+.hero-title-mobile {
+  margin-inline: auto;
+  text-align: center;
+  transform-origin: 50% 0;
+}
+
+.hero .showreel {
+  margin-inline: auto;
+  transform-origin: 50% 0;
+}
+
+.hero .hero-ask {
+  margin-inline: auto;
+}
+.hero .hero-ask .wit-ask__prompts {
+  justify-content: center;
+}
+
+/*
+ * One sentence per line (HomePage splits the headline at each full stop). A sentence is about 10.2
+ * times the font size wide (measured: "Built to challenge convention." is 1621px at 160px), so each
+ * size below is capped at the hero's inner width / 10.6, and the longer sentence always fits on one
+ * line, during the intro (the larger :not(.is-loaded) size) as well as after it.
+ */
+.hero .hero-title {
+  --fit: calc((100vw - 124px) / 10.6);
+  width: 100%;
+}
+@media (min-width: 768px) {
+  .hero .hero-title {
+    font-size: min(clamp(76px, 7.22vw, 104px), var(--fit));
+  }
+  .site:not(.is-loaded) .hero .hero-title {
+    font-size: min(140px, var(--fit));
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .hero .hero-title {
+    --fit: calc((100vw - 40px) / 10.6);
+    font-size: min(clamp(42px, 10.4vw, 76px), var(--fit));
+  }
+}
+@media (min-width: 1200px) {
+  .hero .hero-title {
+    font-size: min(120px, var(--fit));
+  }
+  .site:not(.is-loaded) .hero .hero-title {
+    font-size: min(160px, var(--fit));
+  }
+}

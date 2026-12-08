@@ -1,0 +1,33 @@
+/* Lenis drives the scroll position itself, so CSS smooth scrolling (site.css, and the inline style
+   ServicesPage sets) must not animate each of its steps a second time. */
+html.lenis,
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+/* In-page anchors (/services#brand-identity-and-campaigns) land below the fixed header. */
+.services-page-feature[id] {
+  scroll-margin-top: 96px;
+}
+
+/* No hover effects mid-scroll (see SmoothScroll.tsx): the page content ignores the pointer until
+   scrolling stops. The chat and the header stay interactive. */
+html.is-scrolling main section,
+html.is-scrolling main footer {
+  pointer-events: none;
+}
+
+/* Mid-scroll, nothing fixed on screen animates on its own: the launcher's pulse pauses, and the header
+   switches colour at once instead of cross-fading over its blurred backdrop (on /work it flips with
+   each photo it passes). Measured on /work: together they were about half the dropped frames. */
+html.is-scrolling :is(.wit-launcher__ring, .wit-launcher__dot::after) {
+  animation-play-state: paused;
+}
+html.is-scrolling :is(.header, .header::before, .header .header-cta, .header .nav-cta) {
+  transition-property: opacity, transform;
+}
+
+/* The chat header's live dot only pulses while the chat is open. */
+.wit-panel:not(.is-open) .wit-avatar__live::after {
+  animation: none;
+}

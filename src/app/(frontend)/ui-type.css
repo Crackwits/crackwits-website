@@ -1,0 +1,56 @@
+/*
+ * Optically centred labels, site-wide.
+ *
+ * URW Geometric's metrics put 73.3% of the em above the baseline (ascent 1501/2048) but its capitals
+ * reach only 66.6% (cap height 1365/2048). In a one-line box the capitals therefore sit about 0.1em
+ * above the true centre: 1.1px in the 13px "Work with us" button, 5.4px in the 52px Services list.
+ *
+ * "URW Geometric UI" is the same font files with the ascent and descent overridden so that
+ * ascent - descent = cap height (83.33% / 16.67%). The total (100%) and the line gap are unchanged,
+ * so no box changes size; the glyphs simply move 0.1em lower, centring the capitals. It is used only
+ * for one-line controls (buttons, button-style links, form fields, tags), never for headings or body
+ * copy, where the original metrics keep multi-line text and the word-reveal masks as designed.
+ */
+@font-face {
+  font-family: "URW Geometric UI";
+  src: url(/fonts/URWGeometricLight.otf) format("opentype");
+  font-weight: 300;
+  font-display: swap;
+  ascent-override: 83.33%;
+  descent-override: 16.67%;
+}
+@font-face {
+  font-family: "URW Geometric UI";
+  src: url(/fonts/URWGeometricRegular.otf) format("opentype");
+  font-weight: 400;
+  font-display: swap;
+  ascent-override: 83.33%;
+  descent-override: 16.67%;
+}
+@font-face {
+  font-family: "URW Geometric UI";
+  src: url(/fonts/URWGeometricMedium.otf) format("opentype");
+  font-weight: 500;
+  font-display: swap;
+  ascent-override: 83.33%;
+  descent-override: 16.67%;
+}
+@font-face {
+  font-family: "URW Geometric UI";
+  src: url(/fonts/URWGeometricSemiBold.otf) format("opentype");
+  font-weight: 600;
+  font-display: swap;
+  ascent-override: 83.33%;
+  descent-override: 16.67%;
+}
+
+/* html body :is(...) outranks component rules such as .wit-chip { font: inherit }. */
+html body :is(button, input, select, textarea, .header-cta, [class$="-cta"], .wit-ask__hint) {
+  font-family: "URW Geometric UI", "URW Geometric", sans-serif;
+}
+
+/* A × is centred on the maths axis, not on the capitals, and a multi-line teaser is body copy:
+   these keep the original metrics. */
+html body :is(.wit-head__close, .wit-teaser__close, .wit-teaser__body) {
+  font-family: "URW Geometric", sans-serif;
+}

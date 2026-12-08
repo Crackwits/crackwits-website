@@ -13,6 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CmsImage } from "@/components/CmsImage";
+import { HeroAsk } from "@/components/chat/HeroAsk";
 import { useSiteChrome } from "@/components/SiteChrome";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MenuOverlay } from "@/components/SiteHeader";
@@ -42,7 +43,16 @@ function easeOutExpoLike(progress: number) {
   return 3 * inv * inv * t + 3 * inv * t * t + t * t * t;
 }
 
-export function HomePage({ data }: { data: HomeData }) {
+/** The headline lines joined and split again at each sentence end ("…convention." / "Designed…"). */
+function sentences(lines: string[]): string[] {
+  return lines
+    .join(" ")
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+export function HomePage({ data, chat = false }: { data: HomeData; chat?: boolean }) {
   const router = useRouter();
   const { header } = useSiteChrome();
   const partnerRowsMobile = useMemo(() => {
@@ -217,25 +227,36 @@ export function HomePage({ data }: { data: HomeData }) {
       }
     }
 
-    const onScroll = () => {
+    // Scroll work runs once per frame, not once per scroll event. The hero's variables are set on the
+    // hero itself (the only place that reads them), so a change restyles the hero, not the whole page.
+    const hero = document.getElementById("top");
+    const themedSections = Array.from(document.querySelectorAll<HTMLElement>("[data-header-theme]"));
+    let frame = 0;
+    const update = () => {
+      frame = 0;
       setHeaderCompact(window.scrollY > 24);
-      const themed = Array.from(document.querySelectorAll<HTMLElement>("[data-header-theme]")).find((el) => {
+      const themed = themedSections.find((el) => {
         const rect = el.getBoundingClientRect();
         return rect.top <= 30 && rect.bottom > 30;
       });
       if (themed) setHeaderTheme(themed.dataset.headerTheme === "light" ? "light" : "dark");
 
-      const root = document.documentElement.style;
-      root.setProperty("--scroll-progress", String(Math.min(window.scrollY / 520, 1)));
+      if (!hero || window.scrollY > hero.offsetHeight) return; // past the hero: nothing there to move
+      const progress = Math.min(window.scrollY / 520, 1);
       const showreelDistance = Math.max(window.innerHeight * 0.45, 320);
       const showreelProgress = Math.min(Math.max(window.scrollY / showreelDistance, 0), 1);
-      root.setProperty("--showreel-width", `${60 + showreelProgress * 40}%`);
+      hero.style.setProperty("--scroll-progress", String(progress));
+      hero.style.setProperty("--showreel-width", `${60 + showreelProgress * 40}%`);
     };
-    onScroll();
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(timeout);
+      window.cancelAnimationFrame(frame);
       document.body.classList.remove("loader-is-active");
       window.removeEventListener("scroll", onScroll);
     };
@@ -529,7 +550,8 @@ export function HomePage({ data }: { data: HomeData }) {
       <section className="hero" id="top" data-header-theme="dark">
         <div className="headline-clip">
           <h1 className="hero-title">
-            {data.heroDesktop.map((line) => (
+            {/* One sentence per line, whatever line breaks the CMS lines carry. */}
+            {sentences(data.heroDesktop).map((line) => (
               <span key={line}>{line}</span>
             ))}
           </h1>
@@ -539,6 +561,7 @@ export function HomePage({ data }: { data: HomeData }) {
             ))}
           </h1>
         </div>
+        {chat && <HeroAsk tone="dark" className="hero-ask" />}
         <div className="showreel">
           <video src={data.showreel} autoPlay loop muted playsInline preload="auto" aria-label="Crackwits showreel" />
         </div>

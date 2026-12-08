@@ -61,10 +61,20 @@ export function HeaderThemeSync() {
     };
 
     update();
-    window.addEventListener("scroll", update, { passive: true });
+    // At most once per frame, however many scroll events arrive.
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame)
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          update();
+        });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("scroll", update);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", update);
     };
   }, [pathname]);

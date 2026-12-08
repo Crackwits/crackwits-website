@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BrandLoader } from "@/components/BrandLoader";
+import { HeroAsk } from "@/components/chat/HeroAsk";
 import { readAttribution } from "@/lib/attribution";
 import { useInView } from "@/lib/useInView";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -17,7 +18,7 @@ type Status = "idle" | "sending" | "sent" | "error";
 /** Visually hidden but still part of the form: real visitors never fill it, bots usually do. */
 const HONEYPOT_STYLE = { position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 } as const;
 
-export function BriefUsPage({ data }: { data: BriefFormData }) {
+export function BriefUsPage({ data, chat = false }: { data: BriefFormData; chat?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroVisible, setHeroVisible] = useState(false);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
@@ -163,6 +164,17 @@ export function BriefUsPage({ data }: { data: BriefFormData }) {
               </div>
             )}
           </form>
+          {chat && (
+            <div className="briefus-wit">
+              <h2>Rather talk it through?</h2>
+              <p>Wit, our assistant, can take your brief in a short chat and answer questions about our work.</p>
+              <HeroAsk
+                tone="light"
+                examples={["A new website for our clinic", "A rebrand before our launch", "Social media for our café"]}
+                prompts={["I need a new website", "Rebrand my company", "What does Crackwits do?"]}
+              />
+            </div>
+          )}
         </div>
       </section>
 

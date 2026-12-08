@@ -1033,6 +1033,22 @@ export interface FormSubmission {
         id?: string | null;
       }[]
     | null;
+  company?: string | null;
+  /**
+   * Wit's summary of what the visitor needs (chat briefs only).
+   */
+  summary?: string | null;
+  /**
+   * Everything the visitor answered in the chat, latest round included.
+   */
+  answers?:
+    | {
+        section?: string | null;
+        question: string;
+        answer: string;
+        id?: string | null;
+      }[]
+    | null;
   /**
    * Page, referrer and UTM parameters the visitor arrived with.
    */
@@ -1045,6 +1061,11 @@ export interface FormSubmission {
     utmTerm?: string | null;
     utmContent?: string | null;
   };
+  source: 'form' | 'chat';
+  /**
+   * Links later chat rounds to this brief, so they update it instead of adding a new one.
+   */
+  chatRef?: string | null;
   status: 'new' | 'contacted' | 'archived';
   /**
    * Whether the team notification email was sent.
@@ -1903,6 +1924,16 @@ export interface FormSubmissionsSelect<T extends boolean = true> {
         label?: T;
         id?: T;
       };
+  company?: T;
+  summary?: T;
+  answers?:
+    | T
+    | {
+        section?: T;
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
   attribution?:
     | T
     | {
@@ -1914,6 +1945,8 @@ export interface FormSubmissionsSelect<T extends boolean = true> {
         utmTerm?: T;
         utmContent?: T;
       };
+  source?: T;
+  chatRef?: T;
   status?: T;
   emailed?: T;
   updatedAt?: T;

@@ -8,13 +8,22 @@ import { PageTransition } from "@/components/PageTransition";
 import { RefreshRouteOnSave } from "@/components/RefreshRouteOnSave";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { SiteChromeProvider } from "@/components/SiteChrome";
-import { getSiteChrome, getSiteDefaults } from "@/lib/cms";
+import { SmoothScroll } from "@/components/SmoothScroll";
+import { ChatWidget } from "@/components/chat/ChatWidget";
+import type { ChatCard, ChatService } from "@/components/chat/cards";
+import { getInsightsPage, getServicesPage, getSiteChrome, getSiteDefaults, getWorkPage } from "@/lib/cms";
+import { features } from "@/lib/env";
 import { siteUrl } from "@/utilities/siteUrl";
+import "lenis/dist/lenis.css";
 import "./site.css";
+import "./home-hero.css";
 import "./case-study.css";
 import "./motion.css";
 import "./article.css";
 import "./brief-status.css";
+import "./chat.css";
+import "./ui-type.css";
+import "./smooth-scroll.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const defaults = await getSiteDefaults();
@@ -70,7 +79,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     preload(`/fonts/URWGeometric${weight}.otf`, { as: "font", type: "font/otf", crossOrigin: "anonymous" });
   }
 
-  const [chrome, { isEnabled: preview }] = await Promise.all([getSiteChrome(), draftMode()]);
+  const [chrome, { isEnabled: preview }, chatCards] = await Promise.all([
+    getSiteChrome(),
+    draftMode(),
+    features.chat ? getChatCards() : Promise.resolve({ cards: [], services: [] }),
+  ]);
 
   return (
     <html lang="en">
@@ -79,12 +92,37 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           <HeaderThemeSync />
           <RevealOnScroll />
+          <SmoothScroll />
           <HeadingWordReveal />
           <PageTransition />
           <AttributionCapture />
+          {/* Wit, the site chat: only when ANTHROPIC_API_KEY is set. */}
+          {features.chat && <ChatWidget cards={chatCards.cards} services={chatCards.services} />}
         </SiteChromeProvider>
         {preview && <RefreshRouteOnSave />}
       </body>
     </html>
   );
+}
+
+/** Case studies and insights Wit can show as cards when it links them, and the service areas. */
+async function getChatCards(): Promise<{ cards: ChatCard[]; services: ChatService[] }> {
+  const [work, insights, servicesPage] = await Promise.all([getWorkPage(), getInsightsPage(), getServicesPage()]);
+  const image = (img: { src: string; alt: string } | null) => (img ? { src: img.src, alt: img.alt } : null);
+  const cards: ChatCard[] = [
+    ...work.brands.map((brand) => ({
+      href: `/work/${brand.slug}`,
+      title: brand.name,
+      eyebrow: `Case study · ${brand.category}`,
+      image: image(brand.thumbnail),
+    })),
+    ...insights.items.map((item) => ({
+      href: item.href,
+      title: item.title,
+      eyebrow: item.category ? `Insight · ${item.category}` : "Insight",
+      image: image(item.image),
+    })),
+  ];
+  const services = servicesPage.services.map(({ number, title, tags }) => ({ number, title, tags }));
+  return { cards, services };
 }

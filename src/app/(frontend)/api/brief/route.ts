@@ -3,9 +3,9 @@ import { getPayload } from "payload";
 import config from "@payload-config";
 import { z } from "zod";
 
-import { briefEmailHtml, briefEmailSubject, briefEmailText, type BriefEmailInput } from "@/lib/briefEmail";
+import { notifyTeam } from "@/lib/briefNotify";
 import { getBriefForm } from "@/lib/cms";
-import { env, features, hrRecipients, isAllowedOrigin } from "@/lib/env";
+import { env, features, isAllowedOrigin } from "@/lib/env";
 import { clientIp, rateLimit } from "@/utilities/rateLimit";
 
 export const runtime = "nodejs";
@@ -129,53 +129,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         services: parsed.services.map((label) => ({ label })),
         attribution: parsed.attribution ?? {},
         status: "new",
+        source: "form",
       },
       context: { disableRevalidate: true },
     });
 
-    // Real delivery needs SMTP. Locally (no SMTP) the message is still "sent" so Payload prints it in the
-    // terminal, which makes the form easy to test. In production without SMTP nothing is logged: the
-    // brief is only stored under Content → Briefs.
-    if (features.smtp || env.NODE_ENV !== "production") {
-      try {
-        const settings = await payload.findGlobal({ slug: "site-settings", depth: 0 });
-        const to = hrRecipients.length > 0 ? hrRecipients : [settings.contactEmail];
-        const message: BriefEmailInput = {
-          fullName: parsed.fullName,
-          email: parsed.email,
-          phone: `${parsed.countryCode} ${parsed.phone}`,
-          services: parsed.services,
-          receivedAt: new Date(),
-          siteUrl: env.NEXT_PUBLIC_SITE_URL,
-          attribution: parsed.attribution ?? {},
-        };
-        await payload.sendEmail({
-          to,
-          replyTo: parsed.email,
-          // clean() already removed line breaks, so the subject cannot be used for header injection.
-          subject: briefEmailSubject(parsed.fullName),
-          text: briefEmailText(message),
-          html: briefEmailHtml(message),
-        });
-        if (features.smtp) {
-          await payload.update({
-            collection: "form-submissions",
-            id: submission.id,
-            data: { emailed: true },
-            context: { disableRevalidate: true },
-          });
-        }
-      } catch (error) {
-        // The brief is saved; a failed notification must not fail the visitor's request.
-        // Log the mail server's own reason (e.g. "535 Username and Password not accepted") but never the
-        // visitor's details or any credentials.
-        const reason = error as { code?: string; response?: string; message?: string };
-        const firstLine = (reason.response ?? reason.message ?? "").split(/\r?\n/)[0];
-        payload.logger.error(
-          `Brief ${submission.id}: notification email failed. ${reason.code ?? ""} ${firstLine}`.trim(),
-        );
-      }
-    }
+    // clean() already removed line breaks from the name, so it is safe in the subject line.
+    await notifyTeam(payload, submission.id, {
+      fullName: parsed.fullName,
+      email: parsed.email,
+      phone: `${parsed.countryCode} ${parsed.phone}`,
+      services: parsed.services,
+      receivedAt: new Date(),
+      siteUrl: env.NEXT_PUBLIC_SITE_URL,
+      attribution: parsed.attribution ?? {},
+      source: "form",
+    });
 
     return json({ ok: true }, 200);
   } catch (error) {

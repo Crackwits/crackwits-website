@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SplitWords } from "@/components/SplitWords";
 import type { ServicesPageData } from "@/lib/cms/types";
+import { serviceAnchor } from "@/lib/serviceAnchor";
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -94,10 +95,20 @@ export function ServicesPage({ data }: { data: ServicesPageData }) {
       setActiveIndustry(closestIndex);
     };
     updateActive();
-    window.addEventListener("scroll", updateActive, { passive: true });
+    // At most once per frame, however many scroll events arrive.
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame)
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          updateActive();
+        });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", updateActive);
     return () => {
-      window.removeEventListener("scroll", updateActive);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", updateActive);
     };
   }, []);
@@ -144,6 +155,7 @@ export function ServicesPage({ data }: { data: ServicesPageData }) {
           {services.map((service, index) => (
             <article
               key={service.title}
+              id={serviceAnchor(service.title)}
               ref={(el) => {
                 serviceRefs.current[index] = el;
               }}

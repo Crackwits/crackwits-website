@@ -75,6 +75,7 @@ if something required is missing or malformed. Copy [`.env.example`](.env.exampl
 | `SMTP_FROM`                                                                                          | no              | Sender address. Defaults to `SMTP_USER` when that is an email address.                                                                                                                                             |
 | `HR_EMAIL`, `HR_EMAIL1`                                                                              | no              | Who receives the project brief emails from `/briefus`: either or both. With neither, the contact email in **Settings → Site settings** is used. The sender's own address is set as Reply-To.                       |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                             | both or neither | Cloudflare Turnstile on the contact form. **Leave both empty for local development**: the check is skipped (the honeypot and rate limit still apply). A production site (https URL) refuses to start without them. |
+| `ANTHROPIC_API_KEY`                                                                                  | no              | Turns on Wit, the site chat (Claude API key). Empty = no chat launcher and no "Ask Wit" bars. Chat briefs are stored under **Content → Briefs** (source "Wit") and emailed like form briefs.                       |
 
 Docker Compose (local development) additionally reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.
 

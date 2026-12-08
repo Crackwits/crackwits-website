@@ -1,0 +1,1361 @@
+/*
+ * Wit, the site chat (src/components/chat). Ported from the old site's chat and restyled to this one:
+ * ink #252325 on white, 1px ink outlines, 12px radius (as the Brief Us buttons), URW Geometric
+ * inherited from the page. Motion is transform/opacity only; reduced motion keeps fades, drops movement.
+ * Layers sit just under the menu overlay and page transition (z-index 1000+).
+ */
+
+:root {
+  --wit-ink: #252325;
+  --wit-ink-soft: #312f31;
+  --wit-paper: #ffffff;
+  --wit-cream: #f7f7f5;
+  --wit-muted: #51565b;
+  --wit-soft: #a9a6b0;
+  --wit-line: #e7e6e2;
+  --wit-tint: #f1f1ee;
+  --wit-surface: #f7f7f5;
+  --wit-live: #2fbf71; /* the one colour in the chat: Wit is online */
+  --wit-hairline: rgb(37 35 37 / 0.08);
+  --wit-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --wit-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ── Launcher ─────────────────────────────────────────────────────────── */
+/* Ink on light sections, cream on dark ones (ChatWidget checks what is behind it as you scroll). */
+.wit-launcher {
+  --l-bg: var(--wit-ink);
+  --l-fg: var(--wit-paper);
+  --l-sub: rgb(247 247 245 / 0.62);
+  --l-avatar: rgb(255 255 255 / 0.1);
+  --l-ring: rgb(37 35 37 / 0.35);
+  position: fixed;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 22px 7px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--l-bg);
+  color: var(--l-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 4px 10px rgb(37 35 37 / 0.14),
+    0 18px 40px -10px rgb(37 35 37 / 0.45);
+  transition:
+    transform 300ms var(--wit-ease),
+    opacity 300ms var(--wit-ease),
+    background-color 400ms var(--wit-ease),
+    color 400ms var(--wit-ease),
+    box-shadow 400ms var(--wit-ease);
+}
+.wit-launcher.is-on-dark {
+  --l-bg: var(--wit-cream);
+  --l-fg: var(--wit-ink);
+  --l-sub: var(--wit-muted);
+  --l-avatar: var(--wit-ink);
+  --l-ring: rgb(247 247 245 / 0.45);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.5),
+    0 18px 40px -10px rgb(0 0 0 / 0.6);
+}
+.wit-launcher:active {
+  transform: scale(0.96);
+  transition-duration: 120ms;
+}
+.wit-launcher.is-hidden {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  pointer-events: none;
+}
+.wit-launcher__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid var(--l-ring);
+  pointer-events: none;
+  animation: wit-ring 2.8s var(--wit-ease) infinite;
+}
+.wit-launcher__avatar {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--l-avatar);
+  transition: background-color 400ms var(--wit-ease);
+}
+.wit-launcher__avatar img {
+  width: 18px;
+  height: auto;
+}
+.wit-launcher__dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--l-bg);
+  border-radius: 999px;
+  background: var(--wit-live);
+  transition: border-color 400ms var(--wit-ease);
+}
+/* A soft halo that breathes out from the dot. */
+.wit-launcher__dot::after,
+.wit-avatar__live::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: var(--wit-live);
+  animation: wit-live 2.4s ease-out infinite;
+}
+@keyframes wit-live {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.wit-launcher__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wit-launcher__title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.wit-launcher__sub {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--l-sub);
+  transition: color 400ms var(--wit-ease);
+}
+@keyframes wit-ring {
+  0% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.12, 1.45);
+  }
+}
+
+/* First-visit hint above the launcher. */
+.wit-teaser {
+  position: fixed;
+  right: 16px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
+  z-index: 950;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 270px;
+  padding: 14px 12px 14px 16px;
+  border: 1px solid var(--wit-line);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--wit-paper);
+  color: var(--wit-ink);
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 12px 40px rgb(37 35 37 / 0.16);
+  transform-origin: bottom right;
+  transition:
+    opacity 300ms var(--wit-ease),
+    transform 300ms var(--wit-ease);
+}
+.wit-teaser.is-hidden {
+  opacity: 0;
+  transform: translateY(6px) scale(0.95);
+  pointer-events: none;
+}
+.wit-teaser__body {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wit-teaser__body strong {
+  display: block;
+  font-weight: 500;
+}
+.wit-teaser__close {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: -6px -2px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--wit-soft);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wit-teaser__close:hover {
+  background: var(--wit-tint);
+  color: var(--wit-ink);
+}
+
+/* ── Panel ────────────────────────────────────────────────────────────── */
+.wit-panel {
+  --wit-head-top: max(16px, env(safe-area-inset-top));
+  --wit-head-h: calc(var(--wit-head-top) + 56px);
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 951;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--wit-surface);
+  color: var(--wit-ink);
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  transition:
+    opacity 260ms var(--wit-ease),
+    transform 500ms var(--wit-ease-drawer);
+}
+.wit-panel.is-open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* Frosted glass: a clear, translucent header floating over the top of the message list, which
+   scrolls under it and shows through, blurred. Ink text and an ink emblem keep it readable. */
+.wit-head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--wit-head-h);
+  padding: var(--wit-head-top) 16px 16px 20px;
+  border-bottom: 1px solid var(--wit-hairline);
+  background: rgb(247 247 245 / 0.94);
+  color: var(--wit-ink);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .wit-head {
+    background: rgb(247 247 245 / 0.6);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+  }
+}
+.wit-head__who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.wit-head__who > div {
+  min-width: 0;
+}
+.wit-avatar {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--wit-ink);
+}
+.wit-avatar img {
+  width: 20px;
+  height: auto;
+}
+.wit-avatar__live {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--wit-surface);
+  border-radius: 999px;
+  background: var(--wit-live);
+}
+.wit-head__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.wit-head__name span {
+  font-weight: 400;
+  color: var(--wit-muted);
+}
+.wit-head__status {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--wit-muted);
+}
+.wit-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wit-head__new,
+.wit-head__close {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--wit-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 140ms var(--wit-ease);
+}
+.wit-head__new {
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.wit-head__close {
+  width: 44px;
+  font-size: 24px;
+  line-height: 1;
+}
+.wit-head__new:hover,
+.wit-head__close:hover {
+  background: rgb(37 35 37 / 0.06);
+  color: var(--wit-ink);
+}
+.wit-head__new:active,
+.wit-head__close:active {
+  transform: scale(0.96);
+}
+
+/* ── Messages ─────────────────────────────────────────────────────────── */
+.wit-list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--wit-head-h) + 24px) 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wit-msg {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  text-wrap: pretty; /* no single word left on a reply's last line */
+}
+/* A new speaker starts a new group under a signature: more air above it. */
+.wit-by {
+  margin-top: 12px;
+}
+.wit-list > :first-child {
+  margin-top: 0;
+}
+.wit-msg--visitor {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 12px 18px;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--wit-ink);
+  color: var(--wit-cream);
+  white-space: pre-wrap;
+  transform-origin: bottom right;
+}
+.wit-msg--wit {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 14px 18px;
+  border: 1px solid var(--wit-hairline);
+  border-radius: 5px 16px 16px 16px;
+  background: var(--wit-paper);
+  box-shadow: 0 1px 2px rgb(37 35 37 / 0.04);
+  color: var(--wit-ink);
+  transform-origin: bottom left;
+}
+.wit-msg--wit p,
+.wit-msg--wit ul,
+.wit-msg--wit ol {
+  margin: 8px 0;
+}
+/* Wit's signature above each reply group. */
+.wit-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -2px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--wit-muted);
+}
+.wit-by__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--wit-ink);
+}
+.wit-by__mark img {
+  width: 11px;
+  height: auto;
+}
+/* The visitor's signature mirrors Wit's, on the right. */
+.wit-by--me {
+  align-self: flex-end;
+}
+.wit-by__mark--me {
+  border: 1px solid rgb(37 35 37 / 0.18);
+  background: var(--wit-paper);
+  color: var(--wit-ink);
+}
+.wit-msg--wit > :first-child {
+  margin-top: 0;
+}
+.wit-msg--wit > :last-child {
+  margin-bottom: 0;
+}
+.wit-msg--wit ul,
+.wit-msg--wit ol {
+  padding-left: 20px;
+}
+.wit-msg--wit ul {
+  list-style: disc;
+}
+.wit-msg--wit ol {
+  list-style: decimal;
+}
+.wit-msg--wit li {
+  margin: 2px 0;
+}
+.wit-msg--wit strong {
+  font-weight: 500;
+}
+.wit-msg--wit a {
+  color: var(--wit-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.wit-msg--wit a:hover {
+  text-decoration-thickness: 2px;
+}
+.wit-panel.is-open .wit-by.is-fresh,
+.wit-panel.is-open .wit-msg--wit.is-fresh {
+  animation: wit-msg-left 420ms var(--wit-ease) both;
+}
+.wit-panel.is-open .wit-by--me.is-fresh,
+.wit-panel.is-open .wit-msg--visitor.is-fresh {
+  animation: wit-msg-right 360ms var(--wit-ease) both;
+}
+@keyframes wit-msg-left {
+  from {
+    opacity: 0;
+    transform: translate(-6px, 12px) scale(0.97);
+  }
+}
+@keyframes wit-msg-right {
+  from {
+    opacity: 0;
+    transform: translate(6px, 10px) scale(0.97);
+  }
+}
+
+/* Cards: case studies and insights a reply links, in a row that scrolls sideways. */
+.wit-cards {
+  display: flex;
+  flex-shrink: 0; /* a scrolling row in the column list would otherwise be squashed */
+  gap: 10px;
+  margin: 2px -16px 0;
+  padding: 2px 16px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.wit-cards::-webkit-scrollbar {
+  display: none;
+}
+.wit-card {
+  position: relative;
+  display: flex;
+  flex: 0 0 216px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--wit-hairline);
+  border-radius: 16px;
+  background: var(--wit-paper);
+  box-shadow: 0 1px 2px rgb(37 35 37 / 0.04);
+  color: var(--wit-ink);
+  text-decoration: none;
+  scroll-snap-align: start;
+  transition:
+    transform 300ms var(--wit-ease),
+    box-shadow 300ms var(--wit-ease),
+    border-color 300ms var(--wit-ease);
+}
+.wit-cards.is-single .wit-card {
+  flex-basis: min(300px, 100%);
+}
+.wit-card__media {
+  display: block;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--wit-tint);
+}
+.wit-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--wit-ease);
+}
+.wit-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 40px 14px 14px;
+}
+.wit-card__eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wit-muted);
+}
+.wit-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.wit-card__arrow {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  color: var(--wit-ink);
+  transition: transform 300ms var(--wit-ease);
+}
+.wit-card:active {
+  transform: scale(0.98);
+}
+.wit-card:focus-visible {
+  outline: 2px solid var(--wit-ink);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wit-card:hover {
+    border-color: rgb(37 35 37 / 0.16);
+    box-shadow: 0 10px 28px -12px rgb(37 35 37 / 0.28);
+    transform: translateY(-2px);
+  }
+  .wit-card:hover .wit-card__media img {
+    transform: scale(1.04);
+  }
+  .wit-card:hover .wit-card__arrow {
+    transform: translate(2px, -2px);
+  }
+}
+.wit-panel.is-open .wit-cards.is-fresh .wit-card {
+  animation: wit-chip-in 420ms var(--wit-ease) both;
+}
+
+/* Services: the service areas as a numbered panel; each row opens its section on /services. */
+.wit-services {
+  display: block;
+  flex-shrink: 0;
+  max-width: 92%;
+  padding: 14px 8px 8px;
+  border: 1px solid var(--wit-hairline);
+  border-radius: 16px;
+  background: var(--wit-paper);
+  box-shadow: 0 1px 2px rgb(37 35 37 / 0.04);
+  color: var(--wit-ink);
+}
+.wit-services__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8px 4px;
+}
+.wit-services__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--wit-muted);
+  text-decoration: none;
+  transition: color 200ms ease;
+}
+.wit-services__all:hover {
+  color: var(--wit-ink);
+}
+.wit-services__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wit-services__list li + li {
+  border-top: 1px solid var(--wit-hairline);
+}
+.wit-services__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 2px 0;
+  padding: 10px 40px 10px 8px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color 260ms var(--wit-ease),
+    transform 160ms var(--wit-ease);
+}
+.wit-services__num {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 18px;
+  padding-top: 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--wit-soft);
+  transition: color 260ms var(--wit-ease);
+}
+.wit-services__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wit-services__title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: transform 300ms var(--wit-ease);
+}
+.wit-services__tags {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--wit-muted);
+}
+.wit-services__arrow {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin-top: -8px;
+  color: var(--wit-ink);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 260ms var(--wit-ease),
+    transform 300ms var(--wit-ease);
+}
+.wit-services__row:active {
+  transform: scale(0.98);
+}
+.wit-services__row:focus-visible {
+  outline: 2px solid var(--wit-ink);
+  outline-offset: -2px;
+}
+.wit-services__row:hover,
+.wit-services__row:focus-visible {
+  background: var(--wit-tint);
+}
+.wit-services__row:hover .wit-services__num,
+.wit-services__row:focus-visible .wit-services__num {
+  color: var(--wit-ink);
+}
+.wit-services__row:hover .wit-services__arrow,
+.wit-services__row:focus-visible .wit-services__arrow {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wit-services__row:hover .wit-services__title {
+    transform: translateX(3px);
+  }
+}
+.wit-panel.is-open .wit-services.is-fresh {
+  animation: wit-msg-left 420ms var(--wit-ease) both;
+}
+.wit-panel.is-open .wit-services.is-fresh li {
+  animation: wit-chip-in 380ms var(--wit-ease) both;
+}
+
+/* Thinking: no card, just a word under Wit's signature with a soft light sweeping across it. */
+.wit-msg--wit.is-thinking {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.wit-thinking {
+  display: inline-block;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  color: var(--wit-soft);
+  background: linear-gradient(
+    100deg,
+    var(--wit-soft) 0%,
+    var(--wit-soft) 38%,
+    var(--wit-ink) 50%,
+    var(--wit-soft) 62%,
+    var(--wit-soft) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: wit-shimmer 1.8s var(--wit-ease) infinite;
+}
+@keyframes wit-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+/* Caret at the end of a reply while it streams in. */
+.wit-msg--wit.is-streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--wit-ink);
+  animation: wit-caret 900ms steps(1) infinite;
+}
+@keyframes wit-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.wit-error {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--wit-ink);
+  border-radius: 14px;
+  background: var(--wit-paper);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* ── Answer buttons ───────────────────────────────────────────────────── */
+.wit-choices {
+  max-height: 42dvh;
+  padding: 12px 12px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wit-choices__hint {
+  margin: 0 4px 8px;
+  font-size: 13px;
+  color: var(--wit-muted);
+}
+.wit-choices__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wit-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 1px solid rgb(37 35 37 / 0.2); /* soft grey outline; ink on hover */
+  border-radius: 12px;
+  background: var(--wit-paper);
+  color: var(--wit-ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    color 300ms var(--wit-ease),
+    background-color 300ms var(--wit-ease),
+    border-color 300ms var(--wit-ease),
+    transform 160ms var(--wit-ease);
+}
+.wit-chip:hover,
+.wit-chip.is-selected {
+  border-color: var(--wit-ink);
+  background: var(--wit-ink);
+  color: var(--wit-paper);
+}
+.wit-chip:active {
+  transform: scale(0.96);
+}
+.wit-tick {
+  display: inline-block;
+  margin-right: 6px;
+  animation: wit-tick 260ms var(--wit-ease) both;
+}
+@keyframes wit-tick {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.wit-panel.is-open .wit-chip-in {
+  animation: wit-chip-in 380ms var(--wit-ease) both;
+}
+@keyframes wit-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+.wit-chip-in {
+  display: inline-block;
+}
+.wit-choices__send {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  border: 1px solid var(--wit-ink);
+  border-radius: 12px;
+  background: var(--wit-ink);
+  color: var(--wit-paper);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    opacity 200ms ease,
+    transform 140ms var(--wit-ease);
+}
+.wit-choices__send:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.wit-choices__send:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* ── Compose ──────────────────────────────────────────────────────────── */
+.wit-compose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 6px;
+  border: 1px solid var(--wit-hairline);
+  border-radius: 18px;
+  background: var(--wit-paper);
+  box-shadow: 0 2px 10px rgb(37 35 37 / 0.05);
+  transition:
+    border-color 200ms ease,
+    box-shadow 300ms var(--wit-ease);
+}
+.wit-compose:focus-within {
+  border-color: rgb(37 35 37 / 0.35);
+  box-shadow:
+    0 0 0 4px rgb(37 35 37 / 0.05),
+    0 2px 10px rgb(37 35 37 / 0.05);
+}
+.wit-compose textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 128px;
+  padding: 11px 10px 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--wit-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  resize: none;
+  outline: none;
+  transition: border-color 200ms ease;
+}
+.wit-compose textarea::placeholder {
+  color: var(--wit-soft);
+}
+
+.wit-compose button {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--wit-ink);
+  color: var(--wit-paper);
+  cursor: pointer;
+  transition:
+    opacity 200ms ease,
+    transform 140ms var(--wit-ease);
+}
+.wit-compose button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.wit-compose button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.wit-note {
+  margin: 0;
+  padding: 10px 20px max(14px, env(safe-area-inset-bottom));
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance; /* two even lines, no word left alone */
+  color: var(--wit-soft);
+}
+
+.wit-note a {
+  color: var(--wit-muted);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: color 200ms ease;
+}
+.wit-note a:hover {
+  color: var(--wit-ink);
+}
+
+/* ── Brief sent ───────────────────────────────────────────────────────── */
+.wit-celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.wit-celebrate__pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--wit-ink);
+  color: var(--wit-cream);
+  font-size: 15px;
+  box-shadow: 0 12px 40px rgb(37 35 37 / 0.3);
+  animation: wit-celebrate-in 420ms var(--wit-ease) both;
+}
+@keyframes wit-celebrate-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+.wit-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: wit-draw 520ms var(--wit-ease) 260ms forwards;
+}
+@keyframes wit-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.wit-confetti {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: wit-burst 1100ms var(--wit-ease) 120ms forwards;
+}
+@keyframes wit-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.6);
+  }
+}
+
+/* ── Desktop: a floating panel that grows out of the launcher ─────────── */
+@media (min-width: 768px) {
+  .wit-launcher {
+    right: 32px;
+    bottom: 32px;
+  }
+  .wit-teaser {
+    right: 32px;
+    bottom: 108px;
+  }
+  .wit-panel {
+    --wit-head-top: 16px;
+    inset: auto 32px 32px auto;
+    width: 420px;
+    height: min(680px, calc(100vh - 64px));
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 1px rgb(37 35 37 / 0.06),
+      0 2px 6px rgb(37 35 37 / 0.06),
+      0 24px 48px -12px rgb(37 35 37 / 0.22),
+      0 48px 96px -24px rgb(37 35 37 / 0.28);
+    transform: translateY(16px) scale(0.92);
+    transform-origin: bottom right;
+    transition:
+      opacity 240ms var(--wit-ease),
+      transform 420ms var(--wit-ease);
+  }
+  .wit-msg {
+    font-size: 15px;
+  }
+  .wit-chip {
+    min-height: 0;
+    padding: 9px 14px;
+    font-size: 14px;
+  }
+  .wit-choices {
+    max-height: 45%;
+  }
+  .wit-choices__send {
+    min-height: 42px;
+  }
+  .wit-compose textarea {
+    min-height: 40px;
+    padding: 10px 10px 8px 12px;
+    font-size: 15px;
+  }
+  .wit-compose button {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wit-launcher:hover {
+    transform: translateY(-2px);
+  }
+  .wit-chip:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* ── "Ask Wit" bar (home hero, Brief Us) ──────────────────────────────── */
+.wit-ask {
+  width: 100%;
+  max-width: 720px;
+}
+.wit-ask__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 22px;
+  border: 1px solid;
+  border-radius: 999px;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 300ms var(--wit-ease);
+}
+.wit-ask__input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.wit-ask__input input {
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+}
+.wit-ask__hint {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 17px;
+  pointer-events: none;
+}
+.wit-ask__hint-in {
+  animation: wit-hint-in 520ms var(--wit-ease) both;
+}
+@keyframes wit-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.wit-ask__submit {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition:
+    transform 140ms var(--wit-ease),
+    opacity 200ms ease;
+}
+.wit-ask__submit:active {
+  transform: scale(0.96);
+}
+.wit-ask__prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.wit-ask__prompts button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    color 300ms var(--wit-ease),
+    background-color 300ms var(--wit-ease),
+    border-color 300ms var(--wit-ease);
+}
+
+/* Placement: under the home headline, and after the Brief Us form. */
+.hero .hero-ask {
+  position: relative;
+  z-index: 1;
+  margin-top: 48px;
+  animation: wit-hint-in 900ms var(--wit-ease) 700ms both;
+}
+.briefus-wit {
+  max-width: 720px;
+  margin: 96px auto 0;
+  padding-top: 64px;
+  border-top: 1px solid var(--wit-line);
+  text-align: center;
+}
+.briefus-wit h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+.briefus-wit p {
+  margin: 0 0 28px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--wit-muted);
+}
+.briefus-wit .wit-ask {
+  text-align: left;
+}
+.briefus-wit .wit-ask__prompts {
+  justify-content: center;
+}
+
+/* On the dark home hero. */
+.wit-ask--dark {
+  color: var(--wit-cream);
+}
+.wit-ask--dark .wit-ask__field {
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.03);
+}
+.wit-ask--dark .wit-ask__field:hover {
+  border-color: rgb(255 255 255 / 0.3);
+}
+.wit-ask--dark .wit-ask__field:focus-within {
+  border-color: rgb(255 255 255 / 0.5);
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.08);
+}
+.wit-ask--dark .wit-ask__hint {
+  color: rgb(247 247 245 / 0.5);
+}
+.wit-ask--dark .wit-ask__submit {
+  background: var(--wit-cream);
+  color: var(--wit-ink);
+}
+.wit-ask--dark .wit-ask__prompts button {
+  border-color: rgb(255 255 255 / 0.25);
+  color: rgb(247 247 245 / 0.85);
+}
+.wit-ask--dark .wit-ask__prompts button:hover {
+  border-color: var(--wit-cream);
+  background: var(--wit-cream);
+  color: var(--wit-ink);
+}
+
+/* On white pages. */
+.wit-ask--light {
+  color: var(--wit-ink);
+}
+.wit-ask--light .wit-ask__field {
+  border-color: var(--wit-line);
+  background: var(--wit-tint);
+}
+.wit-ask--light .wit-ask__field:hover {
+  border-color: var(--wit-soft);
+}
+.wit-ask--light .wit-ask__field:focus-within {
+  border-color: var(--wit-ink);
+  box-shadow: 0 0 0 4px rgb(37 35 37 / 0.08);
+}
+.wit-ask--light .wit-ask__hint {
+  color: var(--wit-soft);
+}
+.wit-ask--light .wit-ask__submit {
+  background: var(--wit-ink);
+  color: var(--wit-paper);
+}
+.wit-ask--light .wit-ask__prompts button {
+  border-color: var(--wit-ink);
+  color: var(--wit-ink);
+}
+.wit-ask--light .wit-ask__prompts button:hover {
+  background: var(--wit-ink);
+  color: var(--wit-paper);
+}
+
+@media (max-width: 639px) {
+  .wit-ask__field {
+    padding-left: 18px;
+  }
+  .wit-ask__input input,
+  .wit-ask__hint {
+    font-size: 16px;
+  }
+  .wit-ask__submit {
+    width: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .wit-ask__submit span {
+    display: none;
+  }
+}
+
+/* Label centring: see ui-type.css (a metric-corrected copy of the font for controls). */
+.wit-ask__prompts button,
+.wit-choices__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Reduced motion: keep fades, drop movement ────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .wit-launcher,
+  .wit-teaser,
+  .wit-panel,
+  .wit-card,
+  .wit-card__media img,
+  .wit-services__row,
+  .wit-services__arrow,
+  .wit-services__title,
+  .wit-chip,
+  .wit-choices__send,
+  .wit-compose button,
+  .wit-ask__submit {
+    transition-property: opacity, color, background-color, border-color;
+  }
+  .wit-launcher.is-hidden,
+  .wit-teaser.is-hidden,
+  .wit-panel,
+  .wit-panel.is-open {
+    transform: none;
+  }
+  .wit-launcher__ring,
+  .wit-launcher__dot::after,
+  .wit-avatar__live::after,
+  .wit-confetti {
+    display: none;
+    animation: none;
+  }
+  .wit-panel.is-open .wit-msg.is-fresh,
+  .wit-panel.is-open .wit-by.is-fresh,
+  .wit-panel.is-open .wit-cards.is-fresh .wit-card,
+  .wit-panel.is-open .wit-services.is-fresh,
+  .wit-panel.is-open .wit-services.is-fresh li,
+  .wit-panel.is-open .wit-chip-in,
+  .wit-celebrate__pill,
+  .wit-tick,
+  .wit-ask__hint-in,
+  .hero .hero-ask {
+    animation: wit-fade 200ms ease both;
+  }
+  .wit-thinking {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--wit-muted);
+  }
+  .wit-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes wit-fade {
+  from {
+    opacity: 0;
+  }
+}

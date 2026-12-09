@@ -24,7 +24,14 @@ export const toImg = (value: number | Media | null | undefined): Img | null => {
 };
 
 /** Like `toImg` but only returns the URL — for video and SVG files. */
-export const toSrc = (value: number | Media | null | undefined): string => toImg(value)?.src ?? "";
+export const toSrc = (value: number | Media | null | undefined): string => {
+  const img = toImg(value);
+  if (!img) return "";
+  // Videos served by the app get a query string, so a CDN copy cached under the plain URL (which
+  // cannot answer Safari's range requests, see `modifyResponseHeaders` in the Media collection) is
+  // never used.
+  return img.mimeType?.startsWith("video/") && img.src.startsWith("/") ? `${img.src}?v=2` : img.src;
+};
 
 export const toImgs = (rows: { image?: number | Media | null }[] | null | undefined): Img[] =>
   (rows ?? []).map((row) => toImg(row.image)).filter((img): img is Img => img !== null);

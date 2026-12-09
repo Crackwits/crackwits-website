@@ -51,7 +51,7 @@ const toMeta = (meta: MetaSource): Meta => ({
  * Cached results outlive deployments, so an entry written by older code can lack fields the current code
  * expects. Bump this whenever a loader's output shape changes (new or renamed fields in the view-models).
  */
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 
 /**
  * Safety net for the on-demand refresh: cached CMS results are also dropped after this many seconds,

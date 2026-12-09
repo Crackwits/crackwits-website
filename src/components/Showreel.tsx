@@ -3,18 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * The home page showreel: plays muted on load, with a play/pause button and a sound button.
+ * The home page showreel: plays muted on load, with a sound button.
  *
- * Safari only autoplays a video that is muted when it decides, and React does not write the `muted`
- * attribute into server-rendered HTML, so Safari refused the autoplay and left a black box. The effect
- * below mutes the element itself and starts playback by hand; if the browser still refuses (Low Power
- * Mode on iOS, for example) the play button stays available.
+ * The effect mutes the element and starts playback by hand, for browsers that skip the `autoplay`
+ * attribute. If the browser still refuses (Low Power Mode on iOS, for example) the sound button
+ * also starts it.
  */
 export function Showreel({ src, label }: { src: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  /** True once the visitor pressed pause, so scrolling back to the video does not restart it. */
-  const pausedByVisitor = useRef(false);
-  const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
 
   useEffect(() => {
@@ -26,17 +22,11 @@ export function Showreel({ src, label }: { src: string; label: string }) {
     video.setAttribute("muted", "");
     video.setAttribute("playsinline", "");
     const start = () => {
-      if (pausedByVisitor.current || !video.paused) return;
-      video.play().catch(() => setPlaying(false));
+      if (video.paused) video.play().catch(() => {});
     };
     start();
 
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
     const onVolume = () => setMuted(video.muted);
-    video.addEventListener("play", onPlay);
-    video.addEventListener("playing", onPlay);
-    video.addEventListener("pause", onPause);
     video.addEventListener("volumechange", onVolume);
     video.addEventListener("canplay", start, { once: true });
 
@@ -52,25 +42,10 @@ export function Showreel({ src, label }: { src: string; label: string }) {
 
     return () => {
       observer.disconnect();
-      video.removeEventListener("play", onPlay);
-      video.removeEventListener("playing", onPlay);
-      video.removeEventListener("pause", onPause);
       video.removeEventListener("volumechange", onVolume);
       video.removeEventListener("canplay", start);
     };
   }, [src]);
-
-  const togglePlay = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      pausedByVisitor.current = false;
-      video.play().catch(() => setPlaying(false));
-    } else {
-      pausedByVisitor.current = true;
-      video.pause();
-    }
-  };
 
   const toggleSound = () => {
     const video = videoRef.current;
@@ -78,10 +53,7 @@ export function Showreel({ src, label }: { src: string; label: string }) {
     video.muted = !video.muted;
     if (!video.muted) {
       video.volume = 1;
-      if (video.paused) {
-        pausedByVisitor.current = false;
-        video.play().catch(() => setPlaying(false));
-      }
+      if (video.paused) video.play().catch(() => {});
     }
   };
 
@@ -89,16 +61,6 @@ export function Showreel({ src, label }: { src: string; label: string }) {
     <div className="showreel">
       <video ref={videoRef} src={src} autoPlay loop muted playsInline preload="auto" aria-label={label} />
       <div className="showreel-controls">
-        <button
-          type="button"
-          className="showreel-control"
-          aria-label={playing ? "Pause showreel" : "Play showreel"}
-          onClick={togglePlay}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5v14l11-7z" />}
-          </svg>
-        </button>
         <button
           type="button"
           className="showreel-control"

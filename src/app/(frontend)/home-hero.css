@@ -41,7 +41,7 @@
   }
 }
 
-/* Play / pause and sound buttons, bottom-left of the showreel. */
+/* Sound button, bottom-left of the showreel. */
 .showreel-controls {
   position: absolute;
   left: 16px;

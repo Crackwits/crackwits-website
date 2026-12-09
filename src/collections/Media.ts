@@ -34,6 +34,16 @@ export const Media: CollectionConfig = {
     ],
     adminThumbnail: "thumbnail",
     focalPoint: true,
+    // Safari only plays a video it can fetch in byte ranges (HTTP 206). Next.js sends file responses
+    // without a Content-Length, and a CDN that caches such a file (Cloudflare caches .mp4) answers
+    // range requests with the whole file, which Safari rejects. `private` keeps videos out of the
+    // CDN cache, so range requests reach the app; the browser still caches them.
+    modifyResponseHeaders: ({ headers }) => {
+      if (headers.get("Content-Type")?.startsWith("video/")) {
+        headers.set("Cache-Control", "private, max-age=86400");
+      }
+      return headers;
+    },
   },
   fields: [
     {

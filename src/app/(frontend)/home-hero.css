@@ -27,6 +27,74 @@
   transform-origin: 50% 0;
 }
 
+/*
+ * Desktop: at full width the showreel is exactly the screen minus the fixed header (64px), so the
+ * whole video is visible under the nav. While it grows from 60% to 100% wide (HomePage sets
+ * --showreel-scale alongside --showreel-width) the height grows with it, keeping the same shape.
+ */
+@media (min-width: 901px) {
+  .hero .showreel {
+    aspect-ratio: auto;
+    height: calc((100vh - 64px) * var(--showreel-scale, 0.6));
+    height: calc((100svh - 64px) * var(--showreel-scale, 0.6));
+    min-height: 240px;
+  }
+}
+
+/* Play / pause and sound buttons, bottom-left of the showreel. */
+.showreel-controls {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+.showreel-control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.36);
+  border-radius: 14px;
+  background: rgb(37 35 37 / 0.46);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  cursor: pointer;
+  transition:
+    background 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease;
+}
+.showreel-control:hover {
+  background: rgb(255 255 255 / 0.86);
+  border-color: rgb(255 255 255 / 0.5);
+  color: #252325;
+}
+.showreel-control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.showreel-control svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+.showreel-control__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+@media (max-width: 580px) {
+  .showreel-controls {
+    left: 12px;
+    bottom: 12px;
+  }
+}
+
 .hero .hero-ask {
   margin-inline: auto;
 }

@@ -66,7 +66,8 @@ const nextConfig = {
       { source: "/:path*", headers: securityHeaders },
       {
         // Uploaded SVGs can contain script. Opened directly they are sandboxed and cannot run it.
-        source: "/api/media/file/:path*",
+        // Videos are left out: Safari will not play a video whose response carries `sandbox`.
+        source: "/api/media/file/:path((?!.*\\.mp4$).*)",
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; style-src 'unsafe-inline'; sandbox" }],
       },
     ];

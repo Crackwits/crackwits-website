@@ -14,6 +14,7 @@ import {
 } from "react";
 import { CmsImage } from "@/components/CmsImage";
 import { HeroAsk } from "@/components/chat/HeroAsk";
+import { Showreel } from "@/components/Showreel";
 import { useSiteChrome } from "@/components/SiteChrome";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MenuOverlay } from "@/components/SiteHeader";
@@ -247,6 +248,7 @@ export function HomePage({ data, chat = false }: { data: HomeData; chat?: boolea
       const showreelProgress = Math.min(Math.max(window.scrollY / showreelDistance, 0), 1);
       hero.style.setProperty("--scroll-progress", String(progress));
       hero.style.setProperty("--showreel-width", `${60 + showreelProgress * 40}%`);
+      hero.style.setProperty("--showreel-scale", String(0.6 + showreelProgress * 0.4));
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
@@ -562,9 +564,7 @@ export function HomePage({ data, chat = false }: { data: HomeData; chat?: boolea
           </h1>
         </div>
         {chat && <HeroAsk tone="dark" className="hero-ask" />}
-        <div className="showreel">
-          <video src={data.showreel} autoPlay loop muted playsInline preload="auto" aria-label="Crackwits showreel" />
-        </div>
+        <Showreel src={data.showreel} label="Crackwits showreel" />
       </section>
       <section
         ref={sinceRef}

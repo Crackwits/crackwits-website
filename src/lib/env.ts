@@ -66,6 +66,11 @@ const schema = z
     // by commas. Either or both; with neither, the site's contact email (Settings → Site settings) is used.
     HR_EMAIL: optional(emailList),
     HR_EMAIL1: optional(emailList),
+    // ClickUp "email to task" address(es). Each new brief is also sent here as a separate, plain-text email
+    // (BCC only), so ClickUp opens a task for it. Empty = no ClickUp copy.
+    CLICKUP_EMAIL: optional(emailList),
+    // Subject of the ClickUp copy, which becomes the task name. The visitor's name is appended.
+    CLICKUP_SUBJECT: optional(z.string()),
 
     // Wit, the site chat (Claude API). Without a key the chat and the "Ask Wit" bars are not shown.
     ANTHROPIC_API_KEY: optional(z.string()),
@@ -162,6 +167,9 @@ export function isAllowedOrigin(origin: string): boolean {
 
 /** Sender address of outgoing email: SMTP_FROM, or the SMTP login when that is an email address. */
 export const smtpFrom: string = env.SMTP_FROM ?? env.SMTP_USER ?? "";
+
+/** ClickUp "email to task" addresses that get a BCC copy of every new brief. */
+export const clickUpRecipients: string[] = splitList(env.CLICKUP_EMAIL ?? "");
 
 /** Addresses that receive project briefs: everything listed in HR_EMAIL and HR_EMAIL1, without repeats. */
 export const hrRecipients: string[] = [

@@ -1,7 +1,38 @@
 import type { Payload } from "payload";
 
 import { briefEmailHtml, briefEmailSubject, briefEmailText, type BriefEmailInput } from "@/lib/briefEmail";
-import { env, features, hrRecipients } from "@/lib/env";
+import { clickUpRecipients, env, features, hrRecipients } from "@/lib/env";
+
+/**
+ * Sends a new brief to ClickUp's "email to task" address(es) as its own email, BCC only, like the old
+ * PHP site did. Separate from the team email so its subject (the task name) and plain-text body suit
+ * ClickUp, and so a failure here never affects the team email. Chat follow-up rounds are skipped:
+ * each would open a duplicate task.
+ *
+ * Needs SMTP; never throws.
+ */
+export async function notifyClickUp(
+  payload: Payload,
+  submissionId: number | string,
+  message: BriefEmailInput,
+): Promise<void> {
+  if (clickUpRecipients.length === 0 || message.isUpdate) return;
+  if (!features.smtp && env.NODE_ENV === "production") return;
+  try {
+    const prefix = env.CLICKUP_SUBJECT?.trim() || "CRACKWITS - Brief us - Website";
+    await payload.sendEmail({
+      bcc: clickUpRecipients,
+      replyTo: message.email,
+      // Callers pass cleaned names (no line breaks), so the subject cannot be used for header injection.
+      subject: `${prefix} - ${message.fullName}`,
+      text: briefEmailText(message),
+    });
+  } catch (error) {
+    const reason = error as { code?: string; response?: string; message?: string };
+    const firstLine = (reason.response ?? reason.message ?? "").split(/\r?\n/)[0];
+    payload.logger.error(`Brief ${submissionId}: ClickUp email failed. ${reason.code ?? ""} ${firstLine}`.trim());
+  }
+}
 
 /**
  * Emails the team about a stored brief and marks it as emailed. Shared by the Brief Us form
@@ -19,6 +50,7 @@ export async function notifyTeam(
   submissionId: number | string,
   message: BriefEmailInput,
 ): Promise<boolean> {
+  await notifyClickUp(payload, submissionId, message);
   if (!features.smtp && env.NODE_ENV === "production") return false;
   try {
     const settings = await payload.findGlobal({ slug: "site-settings", depth: 0 });

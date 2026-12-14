@@ -58,6 +58,8 @@ ARG SMTP_PASS
 ARG SMTP_FROM
 ARG HR_EMAIL
 ARG HR_EMAIL1
+ARG CLICKUP_EMAIL
+ARG CLICKUP_SUBJECT
 COPY . .
 # Next copies the .env it loaded into the standalone folder; remove it so no secret ships in the image.
 RUN --mount=type=secret,id=dotenv,target=/app/.env,required=false     npm run build && rm -f .next/standalone/.env .next/standalone/.env.*
